@@ -1,7 +1,7 @@
 {
-  "productName": "SikhiToTheMax",
+  "productName": "SikhiToTheMax Beta",
   "name": "sttm-desktop",
-  "version": "9.3.2",
+  "version": "9.3.2-beta.0",
   "description": "The SikhiToTheMax desktop app",
   "main": "app.js",
   "scripts": {
@@ -139,7 +139,7 @@
     "uuid": "^9.0.1"
   },
   "build": {
-    "appId": "org.khalisfoundation.sttm",
+    "appId": "org.khalisfoundation.sttm.beta",
     "protocols": {
       "name": "SikhiToTheMax",
       "schemes": [
@@ -168,10 +168,9 @@
       "output": "builds"
     },
     "publish": {
-      "provider": "s3",
-      "bucket": "sttm-releases",
-      "path": "${os}-${arch}",
-      "region": "us-west-2"
+      "provider": "github",
+      "owner": "amritpal-singh-98",
+      "repo": "sttm-desktop"
     },
     "dmg": {
       "icon": "assets/STTM-DMG.icns",
@@ -179,7 +178,7 @@
     },
     "mac": {
       "category": "public.app-category.reference",
-      "icon": "assets/STTM.icns",
+      "icon": "assets/STTM-beta.icns",
       "hardenedRuntime": true,
       "artifactName": "SikhiToTheMax-${version}-${os}-${arch}.${ext}",
       "extendInfo": {
@@ -215,7 +214,7 @@
       "perMachine": true
     },
     "win": {
-      "icon": "assets/STTM.ico",
+      "icon": "assets/STTM-beta.ico",
       "publisherName": [
         "KHALIS FOUNDATION (KHALIS, INC.)",
         "KHALIS INC"
