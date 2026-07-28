@@ -1,14 +1,30 @@
 /**
- * Opt-in, dev-only trace buffer for diagnosing Akhand Paatth infinite scroll.
+ * Opt-in trace buffer for diagnosing Akhand Paatth infinite scroll.
  *
- * Records nothing unless `window.__akhandDebug` is truthy, so it is completely
- * inert in normal use (a single boolean check per call) and can be toggled at
- * runtime from the console or an automated harness. Entries accumulate in a
- * bounded ring on `window.__akhandLog` — timestamped events (seed, seek, prune,
- * append, …) that can be dumped and correlated with a sampled scrollTop trace to
- * pinpoint exactly when and why the scroll position moves unexpectedly.
+ * Continuous scroll is uniquely awkward to debug: the symptoms (a jump, a stall,
+ * two screens drifting apart) are transient, happen mid-gesture, and vanish the
+ * moment you pause to inspect anything. This records the deck's decisions as
+ * they happen so they can be read back afterwards and lined up against what the
+ * eye saw.
+ *
+ * Inert unless switched on — one boolean check per call, no allocation, nothing
+ * written — so it costs nothing in normal use.
+ *
+ * Usage, from the DevTools console of the viewer (or the `<webview>`):
+ *
+ *     window.__akhandDebug = true;   // start recording
+ *     // ...reproduce the problem...
+ *     copy(window.__akhandLog);      // timestamped events, oldest 4000 kept
+ *     window.__akhandDebug = false;  // stop
+ *
+ * Each entry is `{ t, event, ...data }` where `t` is `performance.now()` in ms
+ * and `event` is the deck operation (`seed`, `seek`, `append`, `prepend`,
+ * `pruneTop`, `anchorComp`, …). Correlate `t` with a sampled `scrollTop` trace
+ * to see exactly which operation moved the scroll position and by how much.
  */
 /* eslint-disable no-underscore-dangle */
+
+/** Entries retained. Bounded so a multi-day Akhand Paatth cannot exhaust memory. */
 const RING_SIZE = 4000;
 
 export const traceScroll = (event, data = {}) => {

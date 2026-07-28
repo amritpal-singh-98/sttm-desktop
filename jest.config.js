@@ -4,8 +4,8 @@
  * Deliberately scoped to the framework-free modules (`scroll-sync`,
  * `scroll-config`, `akhandpatt-window`). They carry the invariants the feature
  * depends on and are the parts a future change is most likely to break silently,
- * so they are worth pinning down; the DOM/React glue around them is covered by
- * manual and instrumented testing instead.
+ * so they are worth pinning down; the DOM/React glue is outside these pure unit
+ * suites.
  */
 module.exports = {
   testEnvironment: 'node',

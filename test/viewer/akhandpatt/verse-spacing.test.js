@@ -1,0 +1,92 @@
+const fs = require('fs');
+const path = require('path');
+
+const { DEFAULT_LINE_SPACING } = require('../../../www/main/common/constants');
+
+const SCSS_PATH = path.join(
+  __dirname,
+  '../../../www/src/scss/viewer/verse-slide/_verse-slide.scss',
+);
+
+const source = fs.readFileSync(SCSS_PATH, 'utf8');
+
+/** Strip `//` line comments so prose about pixels isn't mistaken for code. */
+const withoutComments = (text) => text.replace(/^\s*\/\/.*$/gm, '');
+
+/** Extract a top-level rule's body by brace matching. */
+const ruleBody = (text, selector) => {
+  const start = text.indexOf(`${selector} {`);
+  if (start === -1) {
+    throw new Error(`selector ${selector} not found`);
+  }
+  let depth = 0;
+  for (let i = text.indexOf('{', start); i < text.length; i += 1) {
+    if (text[i] === '{') depth += 1;
+    if (text[i] === '}') {
+      depth -= 1;
+      if (depth === 0) {
+        return text.slice(text.indexOf('{', start) + 1, i);
+      }
+    }
+  }
+  throw new Error(`unbalanced braces in ${selector}`);
+};
+
+describe('Akhand Paatth verse spacing', () => {
+  // The operator scrolls the deck by what they see in the preview pane, so the
+  // preview has to frame the same lines as the projection despite being a
+  // fraction of its size. That only holds while every contribution to a verse's
+  // height scales with the viewport. A fixed length reintroduces exactly the
+  // divergence the scaled-replica rule prevents — measured at 3.75 verses per
+  // preview screen against 5.69 on the projection — so it is asserted rather
+  // than left to a comment a future change might not read.
+  describe('the scaled-replica property', () => {
+    const body = withoutComments(ruleBody(source, '.akhandpatt-view'));
+
+    // A px literal is legitimate as an argument to the conversion helper, which
+    // is the whole point of the helper: it states the reference-design size and
+    // converts it. Anywhere else it is an absolute length.
+    const declarationsWithoutHelperArgs = body
+      .replace(/akhandpatt-vh\([^)]*\)/g, 'akhandpatt-vh()')
+      .split('\n')
+      .filter((line) => line.includes(':'));
+
+    it.each(['px', 'pt', 'cm', 'in', 'mm', 'pc'])('declares no absolute length in %s', (unit) => {
+      const offenders = declarationsWithoutHelperArgs.filter((line) =>
+        new RegExp(`\\d\\s*${unit}\\b`).test(line),
+      );
+      expect(offenders).toEqual([]);
+    });
+
+    it('sizes every declared length in viewport units', () => {
+      const lengths = declarationsWithoutHelperArgs.filter((line) =>
+        /\d/.test(line.split(':').slice(1).join(':')),
+      );
+      // Only unitless numbers (line-height, z-index, opacity) and vh may remain.
+      const offenders = lengths.filter(
+        (line) => !/vh|akhandpatt-vh\(\)|akhandpatt-spacing\(\)/.test(line),
+      );
+      expect(offenders).toEqual([]);
+    });
+  });
+
+  // The stylesheet cannot import the JavaScript constant, so the default is
+  // written twice: once as the value the store and the Line Spacing control
+  // work in, and once as the CSS fallback. They must not drift, or a deck that
+  // somehow renders before the store has set the custom property would lay out
+  // differently from one that has.
+  it('keeps the SCSS fallback in step with DEFAULT_LINE_SPACING', () => {
+    const match = source.match(/\$akhandpatt-default-spacing:\s*(\d+)\s*;/);
+    expect(match).not.toBeNull();
+    expect(Number(match[1])).toBe(DEFAULT_LINE_SPACING);
+  });
+
+  // The reference height is what makes a spacing value mean a fixed number of
+  // pixels on the modal Gurdwara projector, which is how the default was chosen.
+  it('converts against the 1080p reference design', () => {
+    expect(source).toMatch(/\$akhandpatt-design-height:\s*1080\s*;/);
+    expect(source).toMatch(
+      /var\(--akhandpatt-spacing[^)]*\)\s*\/\s*#\{\$akhandpatt-design-height\}/,
+    );
+  });
+});

@@ -7,8 +7,10 @@ import QuickTools from '../Slide/QuickTools';
 import { loadShabadVerse, loadBaniVerse, loadBani, loadCeremony } from '../../navigator/utils';
 import ViewerIcon from '../icons/ViewerIcon';
 import PaddingTools from '../Slide/PaddingTools';
+import LineSpacingTools from '../Slide/LineSpacingTools';
 import AutoPlayIcon from '../Slide/AutoPlayIcon';
 import { useAkhandpattScroll } from '../akhandpatt/useAkhandpattScroll';
+import { buildLayoutRevision } from '../akhandpatt/layout-revision';
 import { BASE_BANI_OPTIONS } from '../../banidb/constants';
 
 const os = require('os');
@@ -53,7 +55,12 @@ function ShabadDeck() {
     teekaSource,
     translationEnglishSource,
   } = useStoreState((state) => state.userSettings);
-  const { containerPadding } = useStoreState((state) => state.viewerSettings);
+  const { containerPadding, lineSpacing } = useStoreState((state) => state.viewerSettings);
+  // A primitive, so this only re-renders the deck when the layout genuinely
+  // changes — not on every unrelated settings tick.
+  const layoutRevision = useStoreState((state) =>
+    buildLayoutRevision(state.userSettings, state.viewerSettings.lineSpacing),
+  );
   const [activeVerse, setActiveVerse] = useState([]);
   const [nextVerse, setNextVerse] = useState({});
   const deckRef = useRef(null);
@@ -271,6 +278,7 @@ function ShabadDeck() {
     liveFeed,
     activeVerse,
     setActiveVerse,
+    layoutRevision,
   });
 
   useEffect(() => {
@@ -296,7 +304,7 @@ function ShabadDeck() {
 
   // Memoise the rendered Slide list so an unrelated userSettings change (most
   // often a speed-slider tick, which round-trips back as `update-viewer-setting`
-  // and re-renders this whole component ~40x/sec during a drag) does NOT rebuild
+  // and re-renders this whole component ~40x/sec during a drag) does not rebuild
   // the array. On a long Akhand Paatth Shabad that array is hundreds of elements;
   // recreating + reconciling them every tick churned garbage and stalled frames
   // (controls felt frozen). With a stable memo the elements are referentially
@@ -343,7 +351,13 @@ function ShabadDeck() {
           platform === 'win32' && 'win32',
           `theme-${getCurrentThemeInstance().key}`,
         )}
-        style={applyTheme()}
+        style={{
+          ...applyTheme(),
+          // Consumed by the `.akhandpatt-view` rules in `_verse-slide.scss`,
+          // which convert it from reference-design pixels to viewport units.
+          // Inert outside Akhand Paatth view, where nothing reads it.
+          '--akhandpatt-spacing': lineSpacing,
+        }}
       >
         {!minimizedBySingleDisplay && (
           <QuickTools
@@ -351,7 +365,8 @@ function ShabadDeck() {
             baniOptions={filteredBaniOptions.length ? filteredBaniOptions : BASE_BANI_OPTIONS}
           />
         )}
-        {!minimizedBySingleDisplay && !akhandpatt && <PaddingTools isMiscSlide={isMiscSlide} />}
+        {!minimizedBySingleDisplay &&
+          (akhandpatt ? <LineSpacingTools /> : <PaddingTools isMiscSlide={isMiscSlide} />)}
         <div
           id="viewer-container-slide-wrapper"
           style={{

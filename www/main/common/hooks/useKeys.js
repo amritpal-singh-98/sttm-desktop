@@ -7,8 +7,8 @@ import PropTypes from 'prop-types';
  * both click it and hit its Space shortcut, toggling twice and appearing dead.
  *
  * Deliberately NOT every key: a button keeps DOM focus after a mouse click, so
- * suppressing all shortcuts while one is focused would silently disable the
- * arrow-key line navigation until the user happened to click elsewhere.
+ * suppressing all shortcuts while one is focused would silently disable
+ * arrow-key line navigation until focus moved elsewhere.
  */
 const BUTTON_ACTIVATION_KEYS = ['Space', 'Enter', 'NumpadEnter'];
 

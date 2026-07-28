@@ -10,16 +10,20 @@
  * Anchoring the speed to content, not to the viewport, is what keeps the in-app
  * preview and the external presentation display showing the same line at the
  * same instant. A viewport-relative model ("screens per second") cannot: the
- * viewer's typography is sized in `vh` but each verse also carries a fixed
- * px box (`.verse-slide` / `.verse-slide-wrapper` padding), so the constant part
- * is a much larger share of a short verse on a small preview than of a tall one
- * on a projector. Measured on a 907x497 preview beside a 2560x1440 display that
- * is 3.75 vs 5.69 verses per screen, so an identical screens/second made the
- * projector read 1.5x faster than the operator's preview — an unbounded drift of
- * about three verses every twenty seconds. Verses/second removes the divergence
- * at its source, and does so for any cause of it (font settings, translation
- * visibility, window aspect), because each window converts the shared rate
- * through its own layout.
+ * viewer's typography is sized in `vh` but each verse also carried a fixed px
+ * box (`.verse-slide` padding, translation/transliteration margins), so the
+ * constant part is a much larger share of a short verse on a small preview than
+ * of a tall one on a projector. Measured on a 907x497 preview beside a 2560x1440
+ * display that is 3.75 vs 5.69 verses per screen, so an identical screens/second
+ * made the projector read 1.5x faster than the operator's preview — an unbounded
+ * drift of about three verses every twenty seconds. Verses/second removes the
+ * divergence at its source, and does so for any cause of it (font settings,
+ * translation visibility, window aspect), because each window converts the
+ * shared rate through its own layout.
+ *
+ * (Those px boxes are themselves now `vh`-based — see `_verse-slide.scss` — but
+ * the speed model deliberately does not depend on that: it stays correct however
+ * the deck is styled.)
  */
 
 /** Lowest and highest values of the `akhandpatt-scroll-speed` user setting. */
@@ -27,13 +31,27 @@ export const MIN_SPEED = 1;
 export const MAX_SPEED = 100;
 
 /**
- * Verses/second scrolled at the slowest and fastest speeds — 2.4 and 60 verses
- * per minute. The range is centred so that the mid-range settings sit around the
- * pace of a recited Akhand Paatth (the Granth's ~60,000 lines over 48 hours is
- * roughly 0.35 verses/second, which lands near speed 30).
+ * How far the speed steppers beside the slider move per press. Coarse enough
+ * that a few presses cover a useful range, fine enough to settle on a pace the
+ * slider alone can only approximate.
  */
-const MIN_VERSES_PER_SECOND = 0.04;
-const MAX_VERSES_PER_SECOND = 1;
+export const SPEED_STEP = 5;
+
+/**
+ * Verses/second scrolled at the slowest and fastest speeds — 1.2 and 30 verses
+ * per minute.
+ *
+ * These are half what the range originally spanned. The first mapping was
+ * derived from the pace of a recited Akhand Paatth (the Granth's ~60,000 lines
+ * over 48 hours is roughly 0.35 verses/second) and put that near the middle of
+ * the range, but reading along with a scrolling page turned out to want a good
+ * deal less than the reciter's own pace: the eye needs the line to sit still
+ * long enough to be read, not merely to pass by. Halving keeps the full useful
+ * span reachable while giving the low end — where operators actually sit — much
+ * finer control. The recitation pace is still available, now around speed 70.
+ */
+const MIN_VERSES_PER_SECOND = 0.02;
+const MAX_VERSES_PER_SECOND = 0.5;
 
 /**
  * Convert the 1–100 speed setting into a scroll velocity expressed in verses per
@@ -85,7 +103,7 @@ export const SCROLL_SYNC_INTERVAL_MS = 16;
  * Follower mode is inferred rather than configured: a window that is being told
  * where to scroll is, by definition, not the one deciding. If the broadcasts
  * stop — the preview left Akhand Paatth view, or the external display was
- * detached — the window simply falls back to scrolling autonomously rather than
+ * detached — the window falls back to scrolling autonomously rather than
  * freezing, so the projection degrades gracefully instead of stalling.
  */
 export const REMOTE_SYNC_STALE_MS = 1000;
@@ -127,7 +145,7 @@ export const WHEEL_GLIDE_MAX_STEP_PX = 18;
  * ease-in/out, so the bigger the step the more the non-uniform velocity shows).
  * Scaling the step down makes manual scrolling gentler and, because the impulses
  * are smaller, visibly smoother at slow speeds. A third of the raw notch (a
- * typical 300px wheel notch glides ~100px) tested best for one-off corrections.
+ * typical 300px wheel notch glides ~100px) gives a gentle one-off correction.
  */
 export const WHEEL_STEP_FACTOR = 0.33;
 
@@ -187,7 +205,7 @@ export const SEEK_SETTLE_TOLERANCE_PX = 1;
  * After a backward prepend (scroll-up loads the previous Shabad above the
  * viewport) the freshly-mounted verses have near-zero height for a few frames —
  * the Gurmukhi web font and async content land late and inflate them, growing
- * the content ABOVE the anchor by the whole Shabad's height. With overflow
+ * the content above the anchor by the whole Shabad's height. With overflow
  * anchoring disabled the browser does not absorb that, so the anchor (and all
  * content below) lurches down — a large backward skip. The settle tracks the
  * anchor verse's content offset each frame and folds any late growth above it
