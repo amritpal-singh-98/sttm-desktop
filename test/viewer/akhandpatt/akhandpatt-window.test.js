@@ -1,0 +1,146 @@
+import {
+  createWindow,
+  appendShabad,
+  prependShabad,
+  dropFirstSegment,
+  dropLastSegment,
+  nextShabadId,
+  prevShabadId,
+} from '../../../www/main/viewer/akhandpatt/akhandpatt-window';
+
+/**
+ * The sliding window of Shabads mounted during infinite scroll. Its invariant —
+ * that `segments` and the flattened `verses` stay in lock-step — is what lets the
+ * hook compensate scroll position by verse count without re-scanning, so it is
+ * asserted on every operation here rather than trusted.
+ */
+
+const verses = (shabadId, count) =>
+  Array.from({ length: count }, (unused, index) => ({ ID: shabadId * 1000 + index, shabadId }));
+
+/** segments and verses agree, in order and in count. */
+const expectConsistent = (shabadWindow) => {
+  const total = shabadWindow.segments.reduce((sum, segment) => sum + segment.count, 0);
+  expect(shabadWindow.verses).toHaveLength(total);
+
+  let cursor = 0;
+  shabadWindow.segments.forEach((segment) => {
+    const slice = shabadWindow.verses.slice(cursor, cursor + segment.count);
+    expect(slice.every((verse) => verse.shabadId === segment.shabadId)).toBe(true);
+    cursor += segment.count;
+  });
+};
+
+describe('createWindow', () => {
+  it('seeds a window from one Shabad', () => {
+    const shabadWindow = createWindow(5480, verses(5480, 12));
+    expect(shabadWindow.segments).toEqual([{ shabadId: 5480, count: 12 }]);
+    expectConsistent(shabadWindow);
+  });
+
+  it('copies the verses it is given', () => {
+    // The caller's array comes straight from a DB read that may be reused.
+    const seed = verses(5480, 3);
+    const shabadWindow = createWindow(5480, seed);
+    seed.push({ ID: 999 });
+    expect(shabadWindow.verses).toHaveLength(3);
+  });
+});
+
+describe('appendShabad / prependShabad', () => {
+  it('grows the window at the correct end', () => {
+    let shabadWindow = createWindow(5480, verses(5480, 4));
+    shabadWindow = appendShabad(shabadWindow, 5481, verses(5481, 6));
+    shabadWindow = prependShabad(shabadWindow, 5479, verses(5479, 5));
+
+    expect(shabadWindow.segments.map((segment) => segment.shabadId)).toEqual([5479, 5480, 5481]);
+    expect(shabadWindow.verses[0].shabadId).toBe(5479);
+    expect(shabadWindow.verses[shabadWindow.verses.length - 1].shabadId).toBe(5481);
+    expectConsistent(shabadWindow);
+  });
+
+  it('is a no-op for a Shabad with no verses', () => {
+    // How the loaders detect the ends of the Granth: an empty result must leave
+    // the window untouched, and specifically must not add a zero-count segment
+    // that would then be pruned as though it were real content.
+    const shabadWindow = createWindow(5480, verses(5480, 4));
+    expect(appendShabad(shabadWindow, 5481, [])).toBe(shabadWindow);
+    expect(prependShabad(shabadWindow, 5479, [])).toBe(shabadWindow);
+  });
+
+  it('does not mutate the window it is given', () => {
+    // The window is React state; mutating it in place would skip re-renders.
+    const shabadWindow = createWindow(5480, verses(5480, 4));
+    const before = JSON.stringify(shabadWindow);
+    appendShabad(shabadWindow, 5481, verses(5481, 2));
+    prependShabad(shabadWindow, 5479, verses(5479, 2));
+    expect(JSON.stringify(shabadWindow)).toBe(before);
+  });
+});
+
+describe('dropFirstSegment / dropLastSegment', () => {
+  const threeShabads = () => {
+    let shabadWindow = createWindow(5480, verses(5480, 4));
+    shabadWindow = appendShabad(shabadWindow, 5481, verses(5481, 6));
+    return appendShabad(shabadWindow, 5482, verses(5482, 3));
+  };
+
+  it('removes exactly one Shabad and reports how many verses went', () => {
+    // `removedCount` is what the hook compensates scroll position by after a top
+    // prune. If it disagreed with the verses actually removed, the deck would
+    // lurch by the difference.
+    const first = dropFirstSegment(threeShabads());
+    expect(first.removedCount).toBe(4);
+    expect(first.shabadWindow.segments.map((segment) => segment.shabadId)).toEqual([5481, 5482]);
+    expectConsistent(first.shabadWindow);
+
+    const last = dropLastSegment(threeShabads());
+    expect(last.removedCount).toBe(3);
+    expect(last.shabadWindow.segments.map((segment) => segment.shabadId)).toEqual([5480, 5481]);
+    expectConsistent(last.shabadWindow);
+  });
+
+  it('never empties the window', () => {
+    // Something must always be on screen; an empty deck has no anchor, so the
+    // follower would have nothing to resolve and the overlay nothing to report.
+    const single = createWindow(5480, verses(5480, 4));
+    expect(dropFirstSegment(single)).toEqual({ shabadWindow: single, removedCount: 0 });
+    expect(dropLastSegment(single)).toEqual({ shabadWindow: single, removedCount: 0 });
+  });
+
+  it('keeps the window bounded under a long scroll', () => {
+    // The scenario the whole window model exists for: scrolling for hours must
+    // not grow the DOM without bound.
+    let shabadWindow = createWindow(1, verses(1, 10));
+    for (let id = 2; id <= 500; id += 1) {
+      shabadWindow = appendShabad(shabadWindow, id, verses(id, 10));
+      if (shabadWindow.segments.length > 3) {
+        shabadWindow = dropFirstSegment(shabadWindow).shabadWindow;
+      }
+    }
+    expect(shabadWindow.segments).toHaveLength(3);
+    expect(shabadWindow.segments.map((segment) => segment.shabadId)).toEqual([498, 499, 500]);
+    expectConsistent(shabadWindow);
+  });
+});
+
+describe('nextShabadId / prevShabadId', () => {
+  it('walks the Granth sequentially from the window edges', () => {
+    let shabadWindow = createWindow(5480, verses(5480, 4));
+    shabadWindow = appendShabad(shabadWindow, 5481, verses(5481, 4));
+    expect(nextShabadId(shabadWindow)).toBe(5482);
+    expect(prevShabadId(shabadWindow)).toBe(5479);
+  });
+
+  it('stops cleanly at the start of the Granth', () => {
+    // Shabad ids are 1-indexed, so backward loading must stop rather than
+    // request id 0 and thrash against an empty result every frame.
+    expect(prevShabadId(createWindow(1, verses(1, 4)))).toBeNull();
+  });
+
+  it('returns null for an empty window', () => {
+    const empty = { segments: [], verses: [] };
+    expect(nextShabadId(empty)).toBeNull();
+    expect(prevShabadId(empty)).toBeNull();
+  });
+});

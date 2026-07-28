@@ -8,6 +8,7 @@ import SlideGurbani from './SlideGurbani';
 import SlideTranslation from './SlideTranslation';
 import SlideTransliteration from './SlideTransliteration';
 import SlideAnnouncement from './SlideAnnouncement';
+import { shallowEqual } from '../../common/utils';
 
 global.platform = require('../../desktop_scripts');
 
@@ -28,7 +29,31 @@ const Slide = React.memo(({ verseObj, nextLineObj, isMiscSlide, updateVerseRef }
     content3Visibility,
     akhandpatt,
     slideTransitions,
-  } = useStoreState((state) => state.userSettings);
+  } = useStoreState(
+    // Subscribe to only the formatting fields this Slide renders from, compared
+    // shallowly. Without this scoping the selector returns the whole
+    // `userSettings` slice, so every mounted Slide re-renders on any change in
+    // it — including the high-frequency Akhand Paatth scroll-speed / autoplay
+    // ticks — which on a long Shabad (hundreds of Slides) froze the UI.
+    (state) => ({
+      larivaar: state.userSettings.larivaar,
+      larivaarAssist: state.userSettings.larivaarAssist,
+      larivaarAssistType: state.userSettings.larivaarAssistType,
+      leftAlign: state.userSettings.leftAlign,
+      vishraamSource: state.userSettings.vishraamSource,
+      vishraamType: state.userSettings.vishraamType,
+      displayNextLine: state.userSettings.displayNextLine,
+      content1: state.userSettings.content1,
+      content2: state.userSettings.content2,
+      content3: state.userSettings.content3,
+      content1Visibility: state.userSettings.content1Visibility,
+      content2Visibility: state.userSettings.content2Visibility,
+      content3Visibility: state.userSettings.content3Visibility,
+      akhandpatt: state.userSettings.akhandpatt,
+      slideTransitions: state.userSettings.slideTransitions,
+    }),
+    shallowEqual,
+  );
 
   const { activeVerseId } = useStoreState((state) => state.navigator);
   const [showVerse, setShowVerse] = useState(true);
@@ -76,7 +101,10 @@ const Slide = React.memo(({ verseObj, nextLineObj, isMiscSlide, updateVerseRef }
   }, [verseObj, isMiscSlide, akhandpatt]);
 
   useEffect(() => {
-    setTimeout(() => {
+    if (akhandpatt) {
+      return undefined;
+    }
+    const timeoutId = setTimeout(() => {
       if (activeVerseRef && activeVerseRef.current?.className.includes('active-viewer-verse')) {
         activeVerseRef.current.scrollIntoView({
           behavior: 'smooth',
@@ -84,6 +112,7 @@ const Slide = React.memo(({ verseObj, nextLineObj, isMiscSlide, updateVerseRef }
         });
       }
     }, 100);
+    return () => clearTimeout(timeoutId);
   }, [verseObj, akhandpatt]);
 
   useEffect(() => {

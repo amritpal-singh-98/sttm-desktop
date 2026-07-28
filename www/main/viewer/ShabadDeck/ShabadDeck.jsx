@@ -1,19 +1,14 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useStoreActions, useStoreState } from 'easy-peasy';
 
 import Slide from '../Slide/Slide';
 import QuickTools from '../Slide/QuickTools';
 
-import {
-  loadShabadVerse,
-  loadBaniVerse,
-  loadBani,
-  loadCeremony,
-  loadShabad,
-} from '../../navigator/utils';
+import { loadShabadVerse, loadBaniVerse, loadBani, loadCeremony } from '../../navigator/utils';
 import ViewerIcon from '../icons/ViewerIcon';
 import PaddingTools from '../Slide/PaddingTools';
 import AutoPlayIcon from '../Slide/AutoPlayIcon';
+import { useAkhandpattScroll } from '../akhandpatt/useAkhandpattScroll';
 import { BASE_BANI_OPTIONS } from '../../banidb/constants';
 
 const os = require('os');
@@ -47,6 +42,9 @@ function ShabadDeck() {
   const {
     theme: currentTheme,
     akhandpatt,
+    akhandpattScrollSpeed,
+    autoplayToggle,
+    liveFeed,
     baniLength,
     displayNextLine,
     themeBg,
@@ -58,7 +56,7 @@ function ShabadDeck() {
   const { containerPadding } = useStoreState((state) => state.viewerSettings);
   const [activeVerse, setActiveVerse] = useState([]);
   const [nextVerse, setNextVerse] = useState({});
-  const verseRefKeys = useRef([]);
+  const deckRef = useRef(null);
 
   const baniLengthCols = {
     short: 'existsSGPC',
@@ -69,14 +67,20 @@ function ShabadDeck() {
 
   const verseRefs = useRef({});
 
-  const updateVerseRef = (verseId, ref) => {
+  // Stable identity so `React.memo(Slide)` isn't defeated: a fresh closure each
+  // render made every mounted verse re-render on any ShabadDeck update (e.g. a
+  // speed-slider tick), which on a long Akhand Paatth Shabad — hundreds of
+  // Slides — saturated the main thread and froze the controls. `verseRefs` is a
+  // ref, so an empty dep list is safe.
+  const updateVerseRef = useCallback((verseId, ref) => {
     if (ref) {
       verseRefs.current[verseId] = ref;
-      if (!verseRefKeys.current.includes(verseId)) {
-        verseRefKeys.current = [...verseRefKeys.current, verseId];
-      }
+    } else {
+      // Drop pruned verses so the map never measures a detached node or grows
+      // without bound as the infinite-scroll window slides forward.
+      delete verseRefs.current[verseId];
     }
-  };
+  }, []);
 
   const getCurrentThemeInstance = () => themes.find((theme) => theme.key === currentTheme);
 
@@ -141,37 +145,44 @@ function ShabadDeck() {
 
   const classNames = (...classes) => classes.filter(Boolean).join(' ');
 
+  const getCurrentShabadId = () => {
+    if (activeShabadId) {
+      return Number(activeShabadId);
+    }
+    const activePane = activePaneId || defaultPaneId;
+    const paneShabad = { 1: pane1, 2: pane2, 3: pane3 }[activePane]?.activeShabad;
+    return paneShabad ? Number(paneShabad) : null;
+  };
+
+  const currentShabadId = getCurrentShabadId();
+  // A SGGS Shabad in Akhand Paatth view scrolls forever, loading the next
+  // Shabad just in time; banis, ceremonies and misc slides are finite.
+  const isInfiniteShabad =
+    akhandpatt &&
+    !isMiscSlide &&
+    !isSundarGutkaBani &&
+    !isCeremonyBani &&
+    !!activeVerseId &&
+    !!currentShabadId;
+
   useEffect(() => {
-    let currentShabad = activeShabadId;
-    if (!currentShabad) {
-      const activePane = activePaneId || defaultPaneId;
-      if (activePane === 1) {
-        currentShabad = pane1.activeShabad;
-      } else if (activePane === 2) {
-        currentShabad = pane2.activeShabad;
-      } else if (activePane === 3) {
-        currentShabad = pane3.activeShabad;
+    const currentShabad = getCurrentShabadId();
+    if (!isMiscSlide && activeVerseId && !akhandpatt) {
+      loadShabadVerse(currentShabad, activeVerseId).then((result) =>
+        result.map((activeRes) => setActiveVerse([activeRes])),
+      );
+      // load next line of searched shabad verse from db
+      if (displayNextLine && !isMiscSlide) {
+        loadShabadVerse(currentShabad, activeVerseId, displayNextLine).then((result) => {
+          if (result.length) {
+            result.map((activeRes) => setNextVerse(activeRes));
+          } else {
+            setNextVerse(bakeEmptyVerse());
+          }
+        });
       }
     }
-    if (!isMiscSlide && activeVerseId) {
-      if (akhandpatt) {
-        loadShabad(currentShabad, activeVerseId).then((verses) => setActiveVerse(verses));
-      } else {
-        loadShabadVerse(currentShabad, activeVerseId).then((result) =>
-          result.map((activeRes) => setActiveVerse([activeRes])),
-        );
-        // load next line of searched shabad verse from db
-        if (displayNextLine && !isMiscSlide) {
-          loadShabadVerse(currentShabad, activeVerseId, displayNextLine).then((result) => {
-            if (result.length) {
-              result.map((activeRes) => setNextVerse(activeRes));
-            } else {
-              setNextVerse(bakeEmptyVerse());
-            }
-          });
-        }
-      }
-    }
+    // Akhand Paatth Shabad content is owned by useAkhandpattScroll (infinite window).
     if (!isMiscSlide && sundarGutkaBaniId && isSundarGutkaBani) {
       if (akhandpatt) {
         // mangalPosition was removed from 3rd argument of loadBani
@@ -248,18 +259,19 @@ function ShabadDeck() {
     pane3,
   ]);
 
-  useEffect(() => {
-    if (activeVerseId && akhandpatt) {
-      const verseDOM = verseRefs.current[activeVerseId];
-
-      if (verseDOM) {
-        verseDOM.scrollIntoView({
-          behavior: 'smooth',
-          block: 'center',
-        });
-      }
-    }
-  }, [activeVerseId, akhandpatt, verseRefKeys.current]);
+  const { isSeeding } = useAkhandpattScroll({
+    containerRef: deckRef,
+    verseRefs,
+    akhandpatt: akhandpatt && !isMiscSlide,
+    infinite: isInfiniteShabad,
+    isPlaying: autoplayToggle,
+    scrollSpeed: akhandpattScrollSpeed,
+    seedShabadId: currentShabadId,
+    activeVerseId,
+    liveFeed,
+    activeVerse,
+    setActiveVerse,
+  });
 
   useEffect(() => {
     if (isMiscSlide) {
@@ -282,9 +294,38 @@ function ShabadDeck() {
     );
   }, [activeVerse, setFilteredBaniOptions]);
 
+  // Memoise the rendered Slide list so an unrelated userSettings change (most
+  // often a speed-slider tick, which round-trips back as `update-viewer-setting`
+  // and re-renders this whole component ~40x/sec during a drag) does NOT rebuild
+  // the array. On a long Akhand Paatth Shabad that array is hundreds of elements;
+  // recreating + reconciling them every tick churned garbage and stalled frames
+  // (controls felt frozen). With a stable memo the elements are referentially
+  // identical, so React bails out of the entire subtree. Deps are exactly the
+  // real inputs — `updateVerseRef` is useCallback([]) and `nextVerse` changes
+  // only when the deck genuinely moves on — so this only rebuilds when the verse
+  // window actually changes (JIT load/prune) or misc-slide state flips.
+  const verseSlides = useMemo(
+    () =>
+      activeVerse.map((activeVerseObj, index) => (
+        <Slide
+          key={activeVerseObj?.ID ?? index}
+          verseObj={activeVerseObj}
+          nextLineObj={nextVerse}
+          isMiscSlide={isMiscSlide}
+          updateVerseRef={updateVerseRef}
+        />
+      )),
+    [activeVerse, nextVerse, isMiscSlide, updateVerseRef],
+  );
+
   return (
     <>
-      {activeVerse.length && akhandpatt ? <AutoPlayIcon /> : null}
+      {activeVerse.length && akhandpatt ? (
+        <AutoPlayIcon
+          isSingleDisplay={currentWorkspace === i18n.t('WORKSPACES.SINGLE_DISPLAY')}
+          minimizedBySingleDisplay={minimizedBySingleDisplay}
+        />
+      ) : null}
       {themeBg.type === 'video' && (
         <>
           <video className="video-preview" src={themeBg.url} autoPlay muted loop />
@@ -292,6 +333,7 @@ function ShabadDeck() {
         </>
       )}
       <div
+        ref={deckRef}
         className={classNames(
           'shabad-deck',
           currentWorkspace === i18n.t('WORKSPACES.SINGLE_DISPLAY') && 'single-display-mode',
@@ -317,20 +359,16 @@ function ShabadDeck() {
           }}
         >
           {activeVerse.length ? (
-            activeVerse.map((activeVerseObj, index) => (
-              <Slide
-                key={index}
-                verseObj={activeVerseObj}
-                nextLineObj={nextVerse}
-                isMiscSlide={isMiscSlide}
-                updateVerseRef={updateVerseRef}
-                slideIndex={index}
-              />
-            ))
+            verseSlides
           ) : (
             <Slide isMiscSlide={isMiscSlide} bgColor={applyOverlay()} />
           )}
         </div>
+        {akhandpatt && isSeeding && !activeVerse.length && (
+          <div className="akhandpatt-loading" aria-live="polite">
+            <div className="sttm-loader" />
+          </div>
+        )}
       </div>
       <ViewerIcon className="viewer-logo" />
     </>

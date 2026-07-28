@@ -189,14 +189,18 @@ export const ShabadText = ({
   }, [savedCrossPlatformId]);
 
   useEffect(() => {
-    const overlayVerse = filterOverlayVerseItems(rawVerses, activeVerseId);
-    ipcRenderer.send(
-      'show-line',
-      JSON.stringify({
-        Line: overlayVerse,
-        live: liveFeed,
-      }),
-    );
+    // In Akhand Paatth view the deck emits `show-line` for the centred verse as
+    // it scrolls; emitting here too would fight it, so let the deck own overlay.
+    if (!akhandpatt) {
+      const overlayVerse = filterOverlayVerseItems(rawVerses, activeVerseId);
+      ipcRenderer.send(
+        'show-line',
+        JSON.stringify({
+          Line: overlayVerse,
+          live: liveFeed,
+        }),
+      );
+    }
     if (
       (isCeremonyBani && ceremonyId === paneAttributes.activeShabad) ||
       (isSundarGutkaBani && sundarGutkaBaniId === paneAttributes.activeShabad) ||
@@ -303,7 +307,9 @@ export const ShabadText = ({
   useEffect(() => {
     const milisecondsDelay = parseInt(autoplayDelay, 10) * 1000;
     const interval = setInterval(() => {
-      if (autoplayToggle) {
+      // In Akhand Paatth view autoplayToggle drives the continuous scroll
+      // (owned by ShabadDeck), so it must not also step verses here.
+      if (autoplayToggle && !akhandpatt) {
         setShortcuts({
           ...shortcuts,
           nextVerse: true,
@@ -313,7 +319,7 @@ export const ShabadText = ({
     return () => {
       clearInterval(interval);
     };
-  }, [autoplayToggle, autoplayDelay]);
+  }, [autoplayToggle, autoplayDelay, akhandpatt]);
 
   return (
     <div className="shabad-list">

@@ -27,10 +27,13 @@ export const InputContext = createContext();
 
 const Launchpad = () => {
   const { overlayScreen } = useStoreState((state) => state.app);
-  const { shortcuts } = useStoreState((state) => state.navigator);
+  const { shortcuts, isMiscSlide } = useStoreState((state) => state.navigator);
   const { setShortcuts } = useStoreActions((state) => state.navigator);
   const { setOverlayScreen } = useStoreActions((actions) => actions.app);
-  const { currentWorkspace, defaultPaneId } = useStoreState((state) => state.userSettings);
+  const { currentWorkspace, defaultPaneId, akhandpatt, autoplayToggle } = useStoreState(
+    (state) => state.userSettings,
+  );
+  const { setAutoplayToggle } = useStoreActions((state) => state.userSettings);
 
   const {
     displayWaheguruSlide,
@@ -126,6 +129,13 @@ const Launchpad = () => {
   };
 
   const handleSpacebar = () => {
+    if (akhandpatt) {
+      if (!isMiscSlide && overlayScreen === DEFAULT_OVERLAY) {
+        setAutoplayToggle(!autoplayToggle);
+      }
+      return;
+    }
+
     if (!shortcuts.homeVerse && document.activeElement !== ref.current) {
       setShortcuts({
         ...shortcuts,
