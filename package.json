@@ -170,7 +170,8 @@
     "publish": {
       "provider": "github",
       "owner": "amritpal-singh-98",
-      "repo": "sttm-desktop"
+      "repo": "sttm-desktop",
+      "channel": "beta"
     },
     "dmg": {
       "icon": "assets/STTM-DMG.icns",
