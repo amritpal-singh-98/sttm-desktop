@@ -37,8 +37,8 @@ describe('Akhand Paatth verse spacing', () => {
   // preview has to frame the same lines as the projection despite being a
   // fraction of its size. That only holds while every contribution to a verse's
   // height scales with the viewport. A fixed length reintroduces exactly the
-  // divergence the scaled-replica rule prevents — measured at 3.75 verses per
-  // preview screen against 5.69 on the projection — so it is asserted rather
+  // divergence the scaled-replica rule prevents -- measured at 3.75 verses per
+  // preview screen against 5.69 on the projection -- so it is asserted rather
   // than left to a comment a future change might not read.
   describe('the scaled-replica property', () => {
     const body = withoutComments(ruleBody(source, '.akhandpatt-view'));

@@ -5,15 +5,15 @@
  * Both windows mount the same deck and run the same scroll loop, but they lay
  * the Gurbani out at different sizes, so a pixel offset means nothing to the
  * other window. What both agree on is the *content*: which verse the centre line
- * sits on, and how far through that verse it is. That pair — `{ verseId,
- * fraction }` — is this module's anchor, and it is the only thing worth sending
+ * sits on, and how far through that verse it is. That pair -- `{ verseId,
+ * fraction }` -- is this module's anchor, and it is the only thing worth sending
  * across.
  *
  * The two functions are exact inverses within a window: `readScrollAnchor`
  * turns a scroll position into an anchor, `resolveAnchorScrollTop` turns an
  * anchor back into the scroll position that puts it on the centre line. So the
  * preview reads its anchor, the external display resolves it, and both show the
- * same line — regardless of viewport size, font size, or which verses each
+ * same line -- regardless of viewport size, font size, or which verses each
  * window happens to have loaded.
  */
 

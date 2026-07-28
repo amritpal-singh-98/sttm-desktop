@@ -23,14 +23,14 @@ global.platform = require('../../desktop_scripts');
  * *previous* committed state and then revoke it (see `simpleProduce` in
  * easy-peasy/dist), leaving a revoked proxy in the state tree. Every subsequent
  * dispatch then throws "Cannot perform 'get' on a proxy that has been revoked",
- * which silently kills the whole UI — buttons and shortcuts stop responding
+ * which silently kills the whole UI -- buttons and shortcuts stop responding
  * while non-React handlers (e.g. the viewer's native wheel listener) keep
  * working. Enforced by `test/store/no-draft-return.test.js`.
  */
 
 /**
- * Push a `viewerSettings` change out to both deck instances — the in-app preview
- * `<webview>` and, via the main process, the external presentation window — so
+ * Push a `viewerSettings` change out to both deck instances -- the in-app preview
+ * `<webview>` and, via the main process, the external presentation window -- so
  * the operator's pane and the sangat's screen stay laid out identically.
  */
 const broadcastViewerSetting = (actionName, payload) => {
@@ -84,8 +84,8 @@ const GlobalState = createStore({
     },
     // Space between verses in Akhand Paatth view, in reference-design pixels
     // (see `_verse-slide.scss`). Sits beside `containerPadding` because it is
-    // the same kind of setting — a viewer layout preference the reader adjusts
-    // live from the deck — and so it inherits the Settings page's reset button.
+    // the same kind of setting -- a viewer layout preference the reader adjusts
+    // live from the deck -- and so it inherits the Settings page's reset button.
     lineSpacing: DEFAULT_LINE_SPACING,
     quickTools: false,
     paddingTools: false,

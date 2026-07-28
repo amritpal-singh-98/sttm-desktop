@@ -632,7 +632,7 @@ app.on('ready', () => {
       // master of the scroll-sync: it broadcasts the anchor the projection follows.
       // Chromium stops requestAnimationFrame in an occluded window (and in its webview
       // guests), so alt-tabbing away froze the preview while the projection carried on
-      // under its own velocity — and on returning, the preview asserted its stale
+      // under its own velocity -- and on returning, the preview asserted its stale
       // position and snapped the projection backwards in front of the sangat. STTM
       // schedules no idle animation of its own, so lifting the throttle costs nothing
       // except while a continuous scroll is genuinely running.
@@ -832,7 +832,7 @@ ipcMain.on('akhandpatt-overlay-line', (event, arg) => {
 // Paatth scroll sits: it is the window they wheel to nudge back to the Granthi's
 // line. Relay its content anchor to the external display so the projection
 // mirrors it exactly. Only this process knows the window topology, so the
-// arbitration lives here — the external display's own emissions are dropped (it
+// arbitration lives here -- the external display's own emissions are dropped (it
 // is a follower, never a source), and with no external display attached there is
 // nothing to relay and the broadcast costs nothing.
 ipcMain.on('akhandpatt-scroll-sync', (event, arg) => {

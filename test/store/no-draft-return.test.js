@@ -13,7 +13,7 @@
  *
  * So returning the draft plants a revoked proxy in the committed state tree. The
  * next dispatch throws `Cannot perform 'get' on a proxy that has been revoked`
- * and every store-driven control in the app goes inert — while non-React
+ * and every store-driven control in the app goes inert -- while non-React
  * handlers (the viewer's native wheel listener) keep working, which makes the
  * failure look like a rendering bug rather than a state bug.
  *
@@ -35,7 +35,7 @@ const listJsFiles = (dir) =>
 
 /**
  * Finds `action(...)` calls and returns the source of each callback body, by
- * matching braces rather than using a regex — action bodies routinely contain
+ * matching braces rather than using a regex -- action bodies routinely contain
  * nested objects, template literals and further parentheses.
  */
 const extractActionBodies = (source) => {

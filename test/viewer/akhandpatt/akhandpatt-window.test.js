@@ -9,8 +9,8 @@ import {
 } from '../../../www/main/viewer/akhandpatt/akhandpatt-window';
 
 /**
- * The sliding window of Shabads mounted during infinite scroll. Its invariant —
- * that `segments` and the flattened `verses` stay in lock-step — is what lets the
+ * The sliding window of Shabads mounted during infinite scroll. Its invariant --
+ * that `segments` and the flattened `verses` stay in lock-step -- is what lets the
  * hook compensate scroll position by verse count without re-scanning, so it is
  * asserted on every operation here rather than trusted.
  */

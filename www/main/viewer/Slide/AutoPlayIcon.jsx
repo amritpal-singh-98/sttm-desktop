@@ -53,9 +53,9 @@ const AutoPlayIcon = ({ isSingleDisplay, minimizedBySingleDisplay }) => {
 
   // The slider is driven by local state so the thumb tracks the drag instantly.
   // Binding it straight to `akhandpattScrollSpeed` made it feel broken: that
-  // value only updates after a viewer→main→store→viewer IPC round-trip, so the
+  // value only updates after a viewer->main->store->viewer IPC round-trip, so the
   // lagging store value fought the drag and snapped the thumb to a stale spot
-  // (drag to 25, land on 28) — which read as the controls freezing.
+  // (drag to 25, land on 28) -- which read as the controls freezing.
   const [localSpeed, setLocalSpeed] = useState(akhandpattScrollSpeed);
   // The last value we pushed to the store. Distinguishing our own echo (store
   // catching up to what we sent) from a genuinely external change (the other
@@ -64,7 +64,7 @@ const AutoPlayIcon = ({ isSingleDisplay, minimizedBySingleDisplay }) => {
   const lastSentRef = useRef(akhandpattScrollSpeed);
   // True while the user is physically dragging the thumb. During a drag the
   // local value is authoritative and store echoes (which lag behind by a
-  // viewer→main→store→viewer round-trip and can even arrive out of order) must
+  // viewer->main->store->viewer round-trip and can even arrive out of order) must
   // be ignored, otherwise a stale echo snaps the thumb backwards mid-drag.
   const draggingRef = useRef(false);
 

@@ -94,7 +94,7 @@ const Setting = ({ settingObj, stateVar, stateFunction }) => {
       }
     });
     // Akhand Paatth view swaps Padding Tools for the equivalent Line Spacing
-    // control, so this button restores both — one "reset the deck's spacing".
+    // control, so this button restores both -- one "reset the deck's spacing".
     if (lineSpacing !== DEFAULT_LINE_SPACING) {
       global.platform.ipc.send(
         'update-global-setting',

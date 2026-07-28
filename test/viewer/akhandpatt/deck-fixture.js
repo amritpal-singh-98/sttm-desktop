@@ -1,8 +1,8 @@
 /**
  * A stand-in for a rendered Akhand Paatth deck.
  *
- * `scroll-sync` reads layout — `offsetTop`, `offsetHeight`, `getBoundingClientRect`
- * — which jsdom does not implement (it reports zero for all of them), so a jsdom
+ * `scroll-sync` reads layout -- `offsetTop`, `offsetHeight`, `getBoundingClientRect`
+ * -- which jsdom does not implement (it reports zero for all of them), so a jsdom
  * document would make these tests vacuously pass. This fake models the geometry
  * explicitly instead, which is both truthful and lets a test state the layout it
  * is exercising: two windows rendering the same Gurbani at wildly different sizes
@@ -11,7 +11,7 @@
  * The relationships mirror a real scroll container exactly:
  *   - a verse at content offset `c` has viewport top `containerTop - scrollTop + c`
  *   - `offsetTop` is measured from the nearest positioned ancestor, so it is
- *     `c - offsetOrigin` for some constant origin — the very skew
+ *     `c - offsetOrigin` for some constant origin -- the very skew
  *     `offsetToContentDelta` exists to cancel
  */
 
