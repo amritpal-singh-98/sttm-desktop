@@ -2,7 +2,7 @@
 
 This branch (`beta/akhandpatt-pilot`) exists only to package the infinite-scroll Akhand Paatth
 work as a standalone beta app for real-world testing at a Gurdwara. It carries **no feature code**
-— it is a thin packaging overlay on top of the feature branch, so that the pull request stays
+-- it is a thin packaging overlay on top of the feature branch, so that the pull request stays
 free of build and distribution concerns.
 
 Keep it that way. If a fix is needed, make it on the feature branch and rebase this branch on top.
@@ -13,14 +13,14 @@ Everything below is in `package.json`, apart from one added file.
 
 | Change | Reason |
 | --- | --- |
-| `productName` → `SikhiToTheMax Beta` | Electron derives `userData` from `productName`, so the beta automatically gets its own `%APPDATA%\SikhiToTheMax Beta` — separate preferences, Gurbani database, auth token and single-instance lock. Also gives it a separate install directory and Start Menu entry. |
-| `version` → `9.3.2-beta.0` | Mirrors the `master`/beta track that `packaging/release` produces. It also makes `electron-updater` accept prereleases: `allowPrerelease` defaults to true when the running app's own version has a prerelease component, so no code change is needed for the beta to see `beta.1`, `beta.2`, and so on. |
-| `build.win.icon` → `assets/STTM-beta.ico`, `build.mac.icon` → `assets/STTM-beta.icns` | Same as the official beta track. Makes the two apps distinguishable in the taskbar. |
-| `build.appId` → `org.khalisfoundation.sttm.beta` | **The one deliberate divergence from `packaging/release`.** NSIS derives its uninstall registry key from `UUID.v5(appId)`, so sharing the upstream `appId` would make this installer treat an existing stable SikhiToTheMax install as the same product and uninstall it. The point of the pilot is that the operator can fall back to the stable app, so the two must coexist. |
-| `build.publish` → GitHub provider on the fork | Upstream publishes to `s3://sttm-releases`. Left alone, a pilot build would poll the *maintainers'* beta channel and could replace itself with an unrelated build mid-programme. Pointing it at the fork also means fixes can be shipped to the pilot machine during testing. |
-| `build.publish.channel` → `beta` | `electron-updater` derives the channel from the tag's prerelease identifier and so asks for `beta.yml` first, falling back to `latest.yml` only after a 404. Setting this makes electron-builder emit `beta.yml`, so the first request succeeds instead of relying on the fallback. |
+| `productName` -> `SikhiToTheMax Beta` | Electron derives `userData` from `productName`, so the beta automatically gets its own `%APPDATA%\SikhiToTheMax Beta` -- separate preferences, Gurbani database, auth token and single-instance lock. Also gives it a separate install directory and Start Menu entry. |
+| `version` -> `9.3.2-beta.0` | Mirrors the `master`/beta track that `packaging/release` produces. It also makes `electron-updater` accept prereleases: `allowPrerelease` defaults to true when the running app's own version has a prerelease component, so no code change is needed for the beta to see `beta.1`, `beta.2`, and so on. |
+| `build.win.icon` -> `assets/STTM-beta.ico`, `build.mac.icon` -> `assets/STTM-beta.icns` | Same as the official beta track. Makes the two apps distinguishable in the taskbar. |
+| `build.appId` -> `org.khalisfoundation.sttm.beta` | **The one deliberate divergence from `packaging/release`.** NSIS derives its uninstall registry key from `UUID.v5(appId)`, so sharing the upstream `appId` would make this installer treat an existing stable SikhiToTheMax install as the same product and uninstall it. The point of the pilot is that the operator can fall back to the stable app, so the two must coexist. |
+| `build.publish` -> GitHub provider on the fork | Upstream publishes to `s3://sttm-releases`. Left alone, a pilot build would poll the *maintainers'* beta channel and could replace itself with an unrelated build mid-programme. Pointing it at the fork also means fixes can be shipped to the pilot machine during testing. |
+| `build.publish.channel` -> `beta` | `electron-updater` derives the channel from the tag's prerelease identifier and so asks for `beta.yml` first, falling back to `latest.yml` only after a 404. Setting this makes electron-builder emit `beta.yml`, so the first request succeeds instead of relying on the fallback. |
 
-The fork is public, so `electron-updater` reads it anonymously — no token is baked into the app.
+The fork is public, so `electron-updater` reads it anonymously -- no token is baked into the app.
 
 One file is added: `beta-diagnostics.js`, described below.
 
@@ -32,7 +32,7 @@ with the updater output already written there.
 
 `beta-diagnostics.js` is driven entirely from the main process, through public Electron events and
 `executeJavaScript`. **It touches no application code**, so the feature source shipped to pilot
-machines is byte-identical to the source under review in the pull request — a pilot that tests
+machines is byte-identical to the source under review in the pull request -- a pilot that tests
 different code from the one being merged is not a pilot. It also means this branch never conflicts
 with the feature branch on a rebase.
 
@@ -40,11 +40,11 @@ Recorded:
 
 | Prefix | Contents |
 | --- | --- |
-| `[session]` | App and Electron versions, OS, and the display topology — re-logged whenever a monitor is added, removed or reconfigured. |
+| `[session]` | App and Electron versions, OS, and the display topology -- re-logged whenever a monitor is added, removed or reconfigured. |
 | `[settings]` | The settings governing the scroll (mode, autoplay, speed, font size, line spacing, larivaar, translations), logged at startup and then **only when one changes**, so a trace can be read against what the operator had configured. |
 | `[scroll:preview]`, `[scroll:projection]` | The Akhand Paatth scroll trace from `scroll-debug.js`, labelled by surface. The two decks scroll in lock-step and a fault usually shows in only one, so telling them apart is the first thing anyone needs. |
-| `[renderer:…]` | Renderer warnings, errors, crashes (`render-process-gone`) and hangs. |
-| Unhandled | Main-process exceptions and rejections, via `log.catchErrors({ showDialog: false })` — logged without ever putting a dialog on the projection screen. |
+| `[renderer:...]` | Renderer warnings, errors, crashes (`render-process-gone`) and hangs. |
+| Unhandled | Main-process exceptions and rejections, via `log.catchErrors({ showDialog: false })` -- logged without ever putting a dialog on the projection screen. |
 
 Cost. The scroll trace records discrete deck decisions (seed, append, prepend, prune, anchor
 compensation), not frames, so it accumulates in the renderer's existing bounded ring buffer and is
@@ -76,8 +76,8 @@ module and stops.
 npx electron-builder --win --x64 --publish never --config.npmRebuild=false
 ```
 
-Nothing in the app requires `mdns` directly — `node-mdns-easy` falls back to the pure-JS
-`mdns-js` — and the two remaining native modules (`realm`, `sharp`) are both N-API and therefore
+Nothing in the app requires `mdns` directly -- `node-mdns-easy` falls back to the pure-JS
+`mdns-js` -- and the two remaining native modules (`realm`, `sharp`) are both N-API and therefore
 ABI-stable across Node and Electron. The only expected casualty is Chromecast device discovery,
 which the projector-driven pilot does not use. Prefer a machine with the toolchain for any build
 where Chromecast matters.
@@ -95,16 +95,47 @@ $cache = "$env:LOCALAPPDATA\electron-builder\Cache\winCodeSign"
 
 ## Publishing a release the pilot machine can update to
 
-electron-builder writes `builds/latest.yml` alongside the installer. That file is the update
-manifest — without it `electron-updater` has nothing to compare against and silently does nothing.
+This is only needed to ship fixes *during* the pilot. For day one the installer can simply be
+copied to the machine.
+
+electron-builder writes `builds/beta.yml` alongside the installer. That file is the update
+manifest -- without it `electron-updater` has nothing to compare against and silently does nothing.
+It is named for the channel rather than `latest.yml` because `electron-updater` derives the channel
+from the tag's prerelease identifier and requests `beta.yml` first.
 
 Create a **pre-release** on the fork tagged `v<version>`, and attach both files:
 
 ```sh
 gh release create v9.3.2-beta.0 --repo amritpal-singh-98/sttm-desktop --prerelease \
-  --title "Akhand Paatth infinite scroll — beta 0" \
-  builds/SikhiToTheMaxSetup-9.3.2-beta.0.exe builds/latest.yml
+  --title "Akhand Paatth infinite scroll -- beta 0" \
+  builds/SikhiToTheMaxSetup-9.3.2-beta.0.exe builds/beta.yml
 ```
+
+The same can be done through the GitHub web interface: *Releases* -> *Draft a new release*, create
+the tag, tick *Set as a pre-release*, and attach both files.
+
+## Installing on a pilot machine
+
+The beta installs **alongside** the normal SikhiToTheMax rather than replacing it, so if anything
+goes wrong during a programme the operator can close it and open the usual app, which is untouched
+and still has its own settings and database.
+
+1. Copy `SikhiToTheMaxSetup-<version>.exe` to the machine and run it.
+2. Windows will show **"Windows protected your PC"**. Choose **More info**, then **Run anyway**.
+   This appears because the installer is not code-signed, which is also true of the official
+   SikhiToTheMax builds.
+3. The installer needs administrator rights and creates a separate **SikhiToTheMax Beta** entry in
+   the Start Menu, with the grey beta icon.
+4. **The first launch downloads the Gurbani database (around 215 MB), so the machine needs an
+   internet connection for that first run.** It has its own copy, separate from the normal app's.
+   Later launches work offline.
+
+To go back to the normal app, just open SikhiToTheMax as usual -- nothing needs uninstalling. The
+beta can be removed at any time from *Add or remove programs*, where it appears as its own entry.
+
+If something goes wrong, send the folder
+`%APPDATA%\SikhiToTheMax Beta\logs` (paste that into the Explorer address bar). It contains the
+session log described above, which is normally enough to reconstruct what happened.
 
 ## Cutting a subsequent beta
 
@@ -117,12 +148,12 @@ Installed pilot machines pick it up on next launch.
 ## Known limitations of a locally produced build
 
 - **Unsigned.** Windows SmartScreen shows "Windows protected your PC"; choose *More info* then
-  *Run anyway*. This is not a regression: the official Windows builds are unsigned too — there is
+  *Run anyway*. This is not a regression: the official Windows builds are unsigned too -- there is
   no `certificateFile` in the build config, no signing secret in `.github/workflows`, and
   `verifyUpdateCodeSignature` is already `false`.
 - **Analytics are inert.** `packaging/update-packagejson.js` only injects the Aptabase and Sentry
   keys when the matching environment variables are present, so a local build reports nothing. That
-  is the desired behaviour here — a pilot must not pollute the maintainers' dashboards.
+  is the desired behaviour here -- a pilot must not pollute the maintainers' dashboards.
 - **The `sttm-desktop://` protocol handler is shared with the stable app** and is last-writer-wins
   in `HKCU`. This is pre-existing upstream behaviour, which the official alpha and beta tracks
   already have. It only affects single-sign-on deep links. The scheme is deliberately *not*
