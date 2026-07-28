@@ -100,7 +100,7 @@ export const dropFirstSegment = (shabadWindow) => {
  * Drop the last (bottom-most) Shabad from the window.
  *
  * The mirror of {@link dropFirstSegment}. Removing content below the viewport
- * shifts nothing on screen, so — unlike a top prune — the caller needs no
+ * shifts nothing on screen, so -- unlike a top prune -- the caller needs no
  * scroll compensation. Never empties the window.
  *
  * @param {ShabadWindow} shabadWindow

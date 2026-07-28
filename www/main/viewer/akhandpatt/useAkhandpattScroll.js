@@ -40,7 +40,7 @@ const banidb = require('../../banidb');
 // The only verse fields the deck (the `Slide` subtree) and the overlay
 // (`filterOverlayVerseItems` + the downstream OBS / broadcast pipeline) ever
 // read. Everything here is a scalar string, so copying them severs the Realm
-// binding completely — see below — without pulling in any linked objects.
+// binding completely -- see below -- without pulling in any linked objects.
 const VERSE_DISPLAY_FIELDS = ['ID', 'Gurmukhi', 'English', 'Translations', 'Visraam'];
 
 // Detach verses from Realm the instant they load. The deck and the overlay hold
@@ -48,10 +48,10 @@ const VERSE_DISPLAY_FIELDS = ['ID', 'Gurmukhi', 'English', 'Translations', 'Visr
 // that produced them is reclaimed (Akhand Paatth's continuous JIT loading opens
 // a fresh one per Shabad) the proxies revoke and the next access throws.
 //
-// An explicit shallow pick — rather than `toJSON()` — is essential for
+// An explicit shallow pick -- rather than `toJSON()` -- is essential for
 // performance: a Verse links to its `Shabads`, and each Shabad links back to
 // all of its `Verses`, so `toJSON()` serialises that whole graph for every row,
-// i.e. O(n²) in the Shabad's length. On a long Shabad (e.g. 399 verses) that
+// i.e. O(n^2) in the Shabad's length. On a long Shabad (e.g. 399 verses) that
 // blocked the renderer for ~10s (white screen on load; frozen scroll controls
 // mid-scroll). Copying the handful of scalar fields the UI actually consumes is
 // O(n) and yields the exact plain shape those consumers already expect.
@@ -104,7 +104,7 @@ const MAX_SEED_ATTEMPTS = 25;
  * Responsibilities:
  *  - animate the deck container's `scrollTop` at a constant, frame-rate
  *    independent velocity while playing;
- *  - for a SGGS Shabad, own a sliding window of verses — loading the next
+ *  - for a SGGS Shabad, own a sliding window of verses -- loading the next
  *    Shabad just before the reader reaches the bottom and pruning exhausted
  *    Shabads off the top (with scroll compensation) so the DOM stays bounded
  *    and the scroll never has to stop until the end of the Granth;
@@ -112,16 +112,16 @@ const MAX_SEED_ATTEMPTS = 25;
  *    currently centred on screen, throttled and without touching verse history.
  *
  * Finite Akhand Paatth content (Sunder Gutka banis, ceremonies) reuses the same
- * smooth scroll and overlay sync but skips just-in-time loading — the caller
+ * smooth scroll and overlay sync but skips just-in-time loading -- the caller
  * keeps ownership of `activeVerse` for those and sets `infinite` false.
  *
  * @param {object} params
  * @param {React.RefObject<HTMLElement>} params.containerRef The scrollable deck element
- * @param {React.MutableRefObject<Object<number, HTMLElement>>} params.verseRefs Verse-id → DOM node map
+ * @param {React.MutableRefObject<Object<number, HTMLElement>>} params.verseRefs Verse-id -> DOM node map
  * @param {boolean} params.akhandpatt Whether Akhand Paatth view is active
  * @param {boolean} params.infinite Whether the current content is an infinitely-scrollable SGGS Shabad
  * @param {boolean} params.isPlaying Whether auto-scroll is running
- * @param {number} params.scrollSpeed The `akhandpatt-scroll-speed` setting (1–100)
+ * @param {number} params.scrollSpeed The `akhandpatt-scroll-speed` setting (1-100)
  * @param {number|null} params.seedShabadId The Shabad to seed the window from
  * @param {number} params.activeVerseId The verse to align to when (re)seeding
  * @param {boolean} params.liveFeed Whether the overlay feed is live
@@ -158,7 +158,7 @@ export const useAkhandpattScroll = ({
   // effect corrects scrollTop. In that gap scrollTop is unchanged and still sits
   // below the load-ahead threshold, so an unguarded loadPrevShabad fires again
   // and again, stacking several Shabads' worth of verses (hundreds) before a
-  // single compensation runs — the giant reflow then overshoots the view and
+  // single compensation runs -- the giant reflow then overshoots the view and
   // skips over whole Shabads. Gating on this ref admits exactly one prepend per
   // layout cycle; by the time the next is allowed the compensation has already
   // pushed scrollTop up past the threshold, which self-rate-limits the next load.
@@ -166,12 +166,12 @@ export const useAkhandpattScroll = ({
   const pendingSeekRef = useRef(null);
   // Restores the on-screen position of an anchor verse after the DOM grows or
   // shrinks above the viewport. Shared by the top prune (removes verses above)
-  // and the backward prepend (inserts verses above) — both shift on-screen
+  // and the backward prepend (inserts verses above) -- both shift on-screen
   // content and are compensated identically.
   const scrollAnchorRef = useRef(null);
   const lastCenterIdRef = useRef(null);
   // The Shabad the live window was built from. The hook owns the window once it
-  // exists, so this — not "is the seed Shabad still mounted" — decides when a
+  // exists, so this -- not "is the seed Shabad still mounted" -- decides when a
   // rebuild is warranted, letting the seed Shabad be pruned off the top during
   // normal scrolling without ever snapping back to the start.
   const windowSeedRef = useRef(null);
@@ -195,8 +195,8 @@ export const useAkhandpattScroll = ({
   // chosen line to its target on-screen position for a short settle window while
   // late reflow (web font, async content) finishes changing verse heights. While
   // `seekingRef` is set the autoscroll loop holds so it cannot fight the pin, and
-  // `seekSettleRafRef` owns the re-pin animation frame so a newer seek — or a
-  // manual wheel — can cancel it cleanly.
+  // `seekSettleRafRef` owns the re-pin animation frame so a newer seek -- or a
+  // manual wheel -- can cancel it cleanly.
   const seekingRef = useRef(false);
   const seekSettleRafRef = useRef(null);
   // Incremented on every seek so a late async callback (fonts.ready) belonging to
@@ -218,8 +218,8 @@ export const useAkhandpattScroll = ({
   // the deck can show a loader instead of a blank screen on a slow cold open.
   const [isSeeding, setIsSeeding] = useState(false);
   // Timestamp of the most recent scroll anchor received from the operator's
-  // preview. Its freshness is what makes this window a follower — see
-  // `REMOTE_SYNC_STALE_MS` — so no explicit role has to be plumbed through.
+  // preview. Its freshness is what makes this window a follower -- see
+  // `REMOTE_SYNC_STALE_MS` -- so no explicit role has to be plumbed through.
   const remoteAnchorAtRef = useRef(0);
   // True while another window is telling this one where to scroll. Inferred
   // rather than plumbed, so a window whose source goes away reverts to
@@ -264,9 +264,9 @@ export const useAkhandpattScroll = ({
     isPlayingRef.current = isPlaying;
   }, [isPlaying]);
   // A setting that reflows the deck (line spacing, a font size, a visibility
-  // toggle — see `layout-revision.js`) changes how much content sits above the
-  // centre line without changing the container's size, so the viewport repair —
-  // which watches for size changes — would not notice and the reader's place
+  // toggle -- see `layout-revision.js`) changes how much content sits above the
+  // centre line without changing the container's size, so the viewport repair --
+  // which watches for size changes -- would not notice and the reader's place
   // would slide away under them. The hook deliberately does not care *which*
   // setting changed; the caller says only that it did.
   useEffect(() => {
@@ -357,14 +357,14 @@ export const useAkhandpattScroll = ({
   };
 
   // Keep a selected line pinned to its intended on-screen position while late
-  // reflow settles. The verse's height — and every height above it — is not
+  // reflow settles. The verse's height -- and every height above it -- is not
   // final on the frame the seek is applied: the Gurmukhi web font and other
   // async content land a few frames later and push the line down, so a one-shot
   // seek leaves the wrong line centred. Re-pin every frame (adjusting scrollTop
   // by however far the line has drifted from its target) for the whole settle
   // window, so however late the reflow completes the line is dragged back onto
   // target. It does not stop early on transient stability: right after placement
-  // the line briefly *looks* settled, a beat before the font reflow shoves it —
+  // the line briefly *looks* settled, a beat before the font reflow shoves it --
   // an early exit there would leave the wrong line centred. The autoscroll loop
   // holds while `seekingRef` is set, so this can never fight it; the window is
   // short enough that the brief hold is imperceptible.
@@ -410,7 +410,7 @@ export const useAkhandpattScroll = ({
     seekSettleRafRef.current = requestAnimationFrame(settle);
     // A cold Gurmukhi web-font load can complete after the settle window closes;
     // when the fonts finally resolve, re-pin once more so a slow first open still
-    // lands on the chosen line — but only if this seek is still the current one
+    // lands on the chosen line -- but only if this seek is still the current one
     // and the reader hasn't since taken manual control.
     if (typeof document !== 'undefined' && document.fonts && document.fonts.ready) {
       document.fonts.ready.then(() => {
@@ -438,7 +438,7 @@ export const useAkhandpattScroll = ({
   // rendered. Unlike verseOffsetInContent (a content-space coordinate that moves
   // when content is inserted/removed above), this is the rendered viewport
   // position, so comparing it before a DOM change and after the compensation
-  // measures the visible skip in screen pixels —
+  // measures the visible skip in screen pixels --
   // independent of scrollTop numerics or the browser's scroll clamp.
   const verseViewportTop = (verseId) => {
     const container = containerRef.current;
@@ -462,15 +462,15 @@ export const useAkhandpattScroll = ({
   // above the viewport. The prepended verses mount with near-zero height and only
   // reach their true height a few frames later (late web-font/async reflow),
   // growing the content above the anchor by up to a whole Shabad. With overflow
-  // anchoring disabled the browser leaves the anchor — and everything below —
+  // anchoring disabled the browser leaves the anchor -- and everything below --
   // to lurch down by that growth: the large backward skip seen scrolling up
   // across a Shabad boundary. The one-shot anchor compensation in the layout
   // effect runs before this late growth, so it cannot see it. Here we track the
   // anchor verse's content offset every frame for the settle window and add any
   // frame-to-frame growth above it to scrollTop (and, if a manual glide is still
   // in flight, its target), so the anchor keeps its on-screen position as the
-  // Shabad fills in. This compensates only reflow growth — the offset
-  // is a content-space coordinate that a scroll does not change — so an active
+  // Shabad fills in. This compensates only reflow growth -- the offset
+  // is a content-space coordinate that a scroll does not change -- so an active
   // upward glide continues undisturbed.
   const startAnchorSettle = (verseId) => {
     cancelAnchorSettle();
@@ -509,7 +509,7 @@ export const useAkhandpattScroll = ({
         }
       }
       // Exit once the prepended Shabad's height has held steady for a short run
-      // of frames (reflow done) — but only after the minimum floor, since the
+      // of frames (reflow done) -- but only after the minimum floor, since the
       // verses first mount at fallback-font height and can look "stable" for a
       // beat before the real font lands and inflates them. The cap is a safety
       // backstop for a reflow that never settles. Adapting to when reflow
@@ -565,7 +565,7 @@ export const useAkhandpattScroll = ({
           return;
         }
         modelRef.current = appendShabad(modelRef.current, nextId, verses);
-        // Growth is at the bottom, so existing content — and scrollTop — is undisturbed.
+        // Growth is at the bottom, so existing content -- and scrollTop -- is undisturbed.
         setActiveVerse(modelRef.current.verses);
         traceScroll('append', {
           nextId,
@@ -629,8 +629,8 @@ export const useAkhandpattScroll = ({
         const headTop = verseOffsetInContent(headVerse.ID);
         // Without a measurable head verse there is nothing to anchor the
         // compensation to. Prepending anyway would shove the viewport backward by
-        // the inserted height, and — because the one-per-cycle latch is tied to
-        // capturing the anchor — would leave that latch open for the next tick to
+        // the inserted height, and -- because the one-per-cycle latch is tied to
+        // capturing the anchor -- would leave that latch open for the next tick to
         // stack another prepend on top. Return, as `pruneTopShabad` does for its
         // own anchor; the head becomes measurable again within a frame or
         // two and the wheel/autoscroll re-triggers the load.
@@ -648,7 +648,7 @@ export const useAkhandpattScroll = ({
         // Block any further prepend until this one's compensation has run (see
         // prependCompPendingRef): one prepend per layout cycle, no large batch.
         // Tied to capturing the anchor so the layout effect (gated on the same
-        // anchor) is guaranteed to clear it — no path can wedge it stuck true.
+        // anchor) is guaranteed to clear it -- no path can wedge it stuck true.
         prependCompPendingRef.current = true;
         modelRef.current = prependShabad(modelRef.current, prevId, verses);
         setActiveVerse(modelRef.current.verses);
@@ -713,7 +713,7 @@ export const useAkhandpattScroll = ({
   // The backward mirror of pruneTopShabad: once the reader has scrolled up far
   // enough that the bottom-most Shabad sits a full screen below the viewport,
   // drop it to keep the DOM bounded. Removing content below the viewport shifts
-  // nothing on screen, so — unlike a top prune — no scroll compensation is
+  // nothing on screen, so -- unlike a top prune -- no scroll compensation is
   // needed.
   const pruneBottomShabad = () => {
     const container = containerRef.current;
@@ -746,8 +746,8 @@ export const useAkhandpattScroll = ({
   };
 
   // Own the sliding window (infinite) or defer to the deck (finite content). The
-  // window is rebuilt only for a genuinely new seed Shabad — never because the
-  // original seed scrolled off the top — which is what stops the scroll from
+  // window is rebuilt only for a genuinely new seed Shabad -- never because the
+  // original seed scrolled off the top -- which is what stops the scroll from
   // periodically snapping backwards through a run of short Shabads.
   useEffect(() => {
     if (!akhandpatt) {
@@ -809,8 +809,8 @@ export const useAkhandpattScroll = ({
           // Align to the line the reader actually chose. A search result or a
           // navigator click sets `activeVerseId`; centre that line so opening a
           // Shabad lands on the selected verse (not always its first line). When
-          // the chosen line *is* the first verse — or nothing specific was
-          // selected — top-align instead, so a fresh Shabad opened from its start
+          // the chosen line *is* the first verse -- or nothing specific was
+          // selected -- top-align instead, so a fresh Shabad opened from its start
           // rests cleanly at the top rather than mid-screen with a blank gap.
           const chosenId = activeVerseIdRef.current;
           const chosenIsInShabad = chosenId && verses.some((verse) => verse.ID === chosenId);
@@ -836,7 +836,7 @@ export const useAkhandpattScroll = ({
           loadingRef.current = false;
         });
     } else {
-      // Finite Akhand Paatth content — the deck owns activeVerse, we only scroll it.
+      // Finite Akhand Paatth content -- the deck owns activeVerse, we only scroll it.
       modelRef.current = null;
       windowSeedRef.current = null;
       lastCenterIdRef.current = null;
@@ -857,7 +857,7 @@ export const useAkhandpattScroll = ({
   // line. If the line is still mounted we seek to it. If it isn't, and the
   // window was already built for the current seed (so the seed effect won't
   // rebuild on its own), the line must have scrolled off the top and been pruned
-  // — rebuild the window from the seed so it remounts, then the seed effect
+  // -- rebuild the window from the seed so it remounts, then the seed effect
   // centres it. A brand-new seed is left entirely to the seed effect.
   useEffect(() => {
     if (!akhandpatt || !activeVerseId) {
@@ -892,7 +892,7 @@ export const useAkhandpattScroll = ({
         // the same on-screen Y. Computing it absolutely (newOffset - viewportY)
         // rather than as a delta off the live scrollTop makes it immune to the
         // browser having already clamped scrollTop when the content above the
-        // viewport shrank (top prune) or grew (backward prepend) — a delta-based
+        // viewport shrank (top prune) or grew (backward prepend) -- a delta-based
         // shift double-counted the change and yanked the scroll (the old
         // skip-back symptom through runs of short Shabads).
         setScrollTop(newOffset - prevViewportY);
@@ -905,7 +905,7 @@ export const useAkhandpattScroll = ({
         }
         // `visibleSkip` is how many screen pixels the anchor verse moved between
         // the capture and the post-compensation position. This is what the eye
-        // sees, independent of scrollTop numerics or the browser's clamp — a
+        // sees, independent of scrollTop numerics or the browser's clamp -- a
         // non-zero value is a real, visible skip. `interimDrift` (scrollTop
         // movement since capture) is expected and benign for prunes (the browser
         // clamp) but reveals a late React commit racing a live glide for prepends.
@@ -1008,7 +1008,7 @@ export const useAkhandpattScroll = ({
       // Hold position while a manual wheel gesture owns the scroll (the glide
       // drives scrollTop then hands back once it settles) or if playback was
       // paused. `lastTimestamp` is still advanced above, so on resume the first
-      // frame's delta is a single frame — never the whole hold — so there is no
+      // frame's delta is a single frame -- never the whole hold -- so there is no
       // catch-up jump.
       if (!isPlayingRef.current || manualScrollRef.current || seekingRef.current) {
         rafId = requestAnimationFrame(step);
@@ -1019,7 +1019,7 @@ export const useAkhandpattScroll = ({
       // Detector: between our last write and now, did something move scrollTop
       // backward against our intent? The float is what we last set; if the actual
       // scrollTop is now meaningfully smaller, an external force (a re-render, a
-      // prune-compensation overshoot, scroll-anchoring) pulled us back — exactly
+      // prune-compensation overshoot, scroll-anchoring) pulled us back -- exactly
       // the "skip-back" symptom. Capture it with full context the instant it
       // happens so the cause is unambiguous.
       const actualBefore = container.scrollTop;
@@ -1074,7 +1074,7 @@ export const useAkhandpattScroll = ({
   // Holding the centre line: across viewport changes here, and across windows.
   //
   // Both windows mount this hook and run the same loop, so during autoplay they
-  // already advance through the same Gurbani at the same rate — speed is
+  // already advance through the same Gurbani at the same rate -- speed is
   // expressed in verses/second precisely so that holds across their very
   // different layouts. What they cannot agree on unaided is anything done by
   // hand: a wheel nudge back to the Granthi's line moves the preview alone, and
@@ -1086,11 +1086,11 @@ export const useAkhandpattScroll = ({
   // between are covered by the follower's own loop, which runs the same speed
   // setting and so is already where the next anchor is about to put it. That
   // makes the projection a true mirror yet still smooth, and heals every source
-  // of divergence — manual scrolling, residual velocity error, a dropped frame —
+  // of divergence -- manual scrolling, residual velocity error, a dropped frame --
   // through one mechanism rather than a special case for each.
   //
   // The anchor is sent on every interval, not only when the preview has moved.
-  // The follower coasts between anchors, so silence is not "stay put" to it — it
+  // The follower coasts between anchors, so silence is not "stay put" to it -- it
   // is "carry on", and the preview holds still for a beat after every wheel
   // gesture while the autoscroll hand-back settles. Asserting unconditionally
   // bounds the follower's coasting error to a single interval instead of the
@@ -1113,7 +1113,7 @@ export const useAkhandpattScroll = ({
     const onRemoteAnchor = (event, payload) => {
       remoteAnchorAtRef.current = performance.now();
       // Local intent wins while the operator is scrolling this window by hand,
-      // and while a seek settles onto a deliberately chosen line — both are
+      // and while a seek settles onto a deliberately chosen line -- both are
       // already driving scrollTop and both resolve within a moment.
       if (manualScrollRef.current || seekingRef.current) {
         return;
@@ -1125,7 +1125,7 @@ export const useAkhandpattScroll = ({
         syncOverlayToCentre();
       }
       // Either the anchor's verse is not mounted here, or honouring it would
-      // land outside this window's scroll range — the operator has scrolled to
+      // land outside this window's scroll range -- the operator has scrolled to
       // Gurbani this window has not loaded (a manual scrub, or it sat paused
       // while the preview moved on). Grow towards them and let a later anchor
       // land exactly. The loaders' own in-flight guards hold this to one load at
@@ -1171,7 +1171,7 @@ export const useAkhandpattScroll = ({
 
       // Hold the centre line across viewport changes. The whole deck is sized in
       // `vh`, so docking the navigator panel, switching between Single-Display
-      // and Presentation, or resizing the window reflows every verse — while
+      // and Presentation, or resizing the window reflows every verse -- while
       // `scrollTop` is a raw pixel count that survives the reflow pointing at
       // different Gurbani. Restoring the content point we were holding keeps the
       // reader's place.
@@ -1181,19 +1181,19 @@ export const useAkhandpattScroll = ({
       // finish reflowing into it (`scrollHeight` kept shrinking for ~230ms
       // afterwards), and handing straight back to "re-read the anchor" the
       // moment the size held still let the Gurbani slide out from under the
-      // centre line unopposed — eight verses adrift. So a size change opens a
+      // centre line unopposed -- eight verses adrift. So a size change opens a
       // repair window that stays open, re-pinning every frame, until the layout
       // has actually settled: `scrollHeight` steady for
       // `ANCHOR_SETTLE_STABLE_FRAMES`, or the `VIEWPORT_REPAIR_MAX_MS` backstop.
       // While it is open the anchor is deliberately not re-read, so the same
-      // content point stays pinned for the whole transition — including the CSS
-      // animation, which changes the size on every frame — rather than being
+      // content point stays pinned for the whole transition -- including the CSS
+      // animation, which changes the size on every frame -- rather than being
       // corrected once at the end.
       //
       // A settings-driven reflow (line spacing, font size, a content toggle)
       // needs exactly the same treatment but changes only the content's height,
       // not the container's, so the caller signals it explicitly
-      // (`layoutRevision`) rather than it being inferred from `scrollHeight` —
+      // (`layoutRevision`) rather than it being inferred from `scrollHeight` --
       // which also moves on every just-in-time load and prune, and those carry
       // their own compensation that this must not fight.
       const width = container.clientWidth;
@@ -1249,8 +1249,8 @@ export const useAkhandpattScroll = ({
   }, [akhandpatt]);
 
   // Wheeling over the deck takes momentary manual control: it glides the
-  // document to follow the wheel so the operator can make a one-off correction —
-  // nudging back to the Granthi's line — without juggling the speed. It is a
+  // document to follow the wheel so the operator can make a one-off correction --
+  // nudging back to the Granthi's line -- without juggling the speed. It is a
   // *momentary override*: while the wheel is active the autoscroll loop holds
   // (see `manualScrollRef` in the step loop), and once the gesture settles the
   // autoscroll resumes in exactly the play state it was already in. It never
@@ -1296,7 +1296,7 @@ export const useAkhandpattScroll = ({
       }
       // Ease toward the target, but clamp the per-frame velocity between a floor
       // and a cap so the glide keeps a uniform pace. A plain ease-out spikes as a
-      // notch lands then decays to a slow limp near the end — the pulsing that
+      // notch lands then decays to a slow limp near the end -- the pulsing that
       // reads as judder at slow speeds. The cap trims the spike (stacked notches
       // no longer lurch), the floor removes the decaying tail, and the final
       // `Math.min(..., absDiff)` lands exactly on the target without overshooting.
@@ -1312,10 +1312,10 @@ export const useAkhandpattScroll = ({
       // reader can wheel straight on into the next Shabad (down) or back into an
       // already-pruned previous one (up). The load/prune calls are direction-aware:
       // only the edge we are travelling towards is grown, and only the edge we are
-      // leaving is freed. This matters — pruning the trailing edge shrinks
+      // leaving is freed. This matters -- pruning the trailing edge shrinks
       // scrollHeight, which would re-trip the *leading* edge's near-boundary guard
       // if both ran together, thrashing the same Shabad on and off the far edge
-      // (load↔prune) every frame. A top prune is left to autoscroll: its
+      // (load<->prune) every frame. A top prune is left to autoscroll: its
       // compensation is the delicate path, and deferring it keeps the downward
       // glide's absolute target rock-steady (backward prepend already adjusts the
       // target in the layout effect, so an upward glide stays consistent across a
@@ -1336,7 +1336,7 @@ export const useAkhandpattScroll = ({
       // The external display mirrors the operator's preview; its scroll position
       // is not its own. A wheel here would be overwritten within a frame by the
       // next anchor, so swallow it rather than let the operator fight the mirror
-      // — the same gesture on the preview is honoured and reaches the projection
+      // -- the same gesture on the preview is honoured and reaches the projection
       // through the mirror anyway.
       if (isFollowing()) {
         return;
@@ -1366,7 +1366,7 @@ export const useAkhandpattScroll = ({
         scrollTopFloatRef.current = container.scrollTop;
       }
       // Normalise the notch to pixels (mice may report lines/pages) and scale it
-      // down so a manual nudge is gentle — smaller impulses also read as smoother
+      // down so a manual nudge is gentle -- smaller impulses also read as smoother
       // at slow speeds, since each notch is its own ease curve.
       const step = normalizeWheelDeltaY(event, container.clientHeight);
       wheelTargetRef.current = Math.min(maxScrollTop, Math.max(0, base + step));

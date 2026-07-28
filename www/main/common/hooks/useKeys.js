@@ -3,7 +3,7 @@ import PropTypes from 'prop-types';
 
 /**
  * Keys a focused `<button>` already acts on natively. Letting a shortcut fire as
- * well double-handles them — pressing Space on the focused autoplay button would
+ * well double-handles them -- pressing Space on the focused autoplay button would
  * both click it and hit its Space shortcut, toggling twice and appearing dead.
  *
  * Deliberately NOT every key: a button keeps DOM focus after a mouse click, so
@@ -28,7 +28,7 @@ export const shouldIgnoreShortcut = (event) => {
 
   const input = target.closest('input');
   // A range input owns the arrow keys natively, but Space is not one of its
-  // controls — so the autoplay shortcut keeps working while the speed slider has
+  // controls -- so the autoplay shortcut keeps working while the speed slider has
   // focus, which is precisely where the operator's hand already is.
   return input ? input.type !== 'range' || event.code !== 'Space' : false;
 };

@@ -7,8 +7,8 @@
  * they happen so they can be read back afterwards and lined up against what the
  * eye saw.
  *
- * Inert unless switched on — one boolean check per call, no allocation, nothing
- * written — so it costs nothing in normal use.
+ * Inert unless switched on -- one boolean check per call, no allocation, nothing
+ * written -- so it costs nothing in normal use.
  *
  * Usage, from the DevTools console of the viewer (or the `<webview>`):
  *
@@ -19,7 +19,7 @@
  *
  * Each entry is `{ t, event, ...data }` where `t` is `performance.now()` in ms
  * and `event` is the deck operation (`seed`, `seek`, `append`, `prepend`,
- * `pruneTop`, `anchorComp`, …). Correlate `t` with a sampled `scrollTop` trace
+ * `pruneTop`, `anchorComp`, ...). Correlate `t` with a sampled `scrollTop` trace
  * to see exactly which operation moved the scroll position and by how much.
  */
 /* eslint-disable no-underscore-dangle */

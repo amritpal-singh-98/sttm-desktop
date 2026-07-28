@@ -1,7 +1,7 @@
 // Akhand Paatth renders the *same* Gurbani simultaneously on the operator's
 // preview pane and on the sangat's projection, which are very different sizes
 // (here: 907x497 vs 2560x1440). The preview must represent the projection
-// faithfully — the operator scrolls by what they see — so the deck has to be a
+// faithfully -- the operator scrolls by what they see -- so the deck has to be a
 // true scaled replica of itself: the same lines framed on both screens at the
 // same proportions.
 //
@@ -9,7 +9,7 @@
 // font-size setting in `vh`), so any *fixed* pixel contribution to a verse's
 // height breaks the replica: 10px is 2% of a tall verse on a projector but 7% of
 // a short one on the preview. Measured, that framed 3.75 verses per preview
-// screen against 5.69 on the projection — the operator was reading a different
+// screen against 5.69 on the projection -- the operator was reading a different
 // amount of Gurbani from the sangat.
 //
 // Every remaining contribution is expressed in `vh` too, via
@@ -33,7 +33,7 @@ $akhandpatt-design-height: 1080;
 // adjustment is the air between lines, not the inset of a fixed slide.
 //
 // It is a *unitless* custom property rather than a length so that the same
-// number can be shown to the reader and converted here — one source of truth,
+// number can be shown to the reader and converted here -- one source of truth,
 // and the `vh` conversion cannot be bypassed by a caller passing `px`.
 $akhandpatt-default-spacing: 28;
 
@@ -51,7 +51,7 @@ $akhandpatt-default-spacing: 28;
 
   // `.slide-gurbani` is a heading whose words are each sized individually from
   // the font-size setting, so its own font-size only ever sets the inline strut
-  // — an effective minimum line height. At 45px that floor was fixed, so on the
+  // -- an effective minimum line height. At 45px that floor was fixed, so on the
   // preview (where the words are ~3x smaller) the strut, not the Gurbani, set
   // every line box, holding verses at a constant height however small the panel
   // got. Expressed in `vh` the floor still applies, and applies equally on both

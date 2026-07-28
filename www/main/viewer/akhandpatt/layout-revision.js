@@ -6,14 +6,14 @@
  * so it survives the deck growing and shrinking underneath it (see
  * `useAkhandpattScroll`). That repair is driven by an explicit revision token
  * rather than by watching `scrollHeight`, because `scrollHeight` also moves on
- * every just-in-time load and prune — and those carry their own scroll
+ * every just-in-time load and prune -- and those carry their own scroll
  * compensation the repair must not fight.
  *
  * So the deck has to say when a *layout* change happened, which means naming the
  * settings that cause one. They are gathered here, rather than inline at the
- * call site, because they are scattered across the Slide subtree — the font
+ * call site, because they are scattered across the Slide subtree -- the font
  * sizes are read by `bakePanktee` and `SlideTranslation`, the visibility flags
- * by `Slide` — and a list assembled by eye from those files would quietly rot.
+ * by `Slide` -- and a list assembled by eye from those files would quietly rot.
  *
  * The test in `test/viewer/akhandpatt/layout-revision.test.js` checks this list
  * against what the Slide subtree actually reads, so adding a height-affecting
@@ -29,7 +29,7 @@ export const LAYOUT_AFFECTING_SETTINGS = [
   'content1Visibility',
   'content2Visibility',
   'content3Visibility',
-  // Which content each line shows — different sources have different lengths and
+  // Which content each line shows -- different sources have different lengths and
   // so wrap to a different number of rows.
   'content1',
   'content2',

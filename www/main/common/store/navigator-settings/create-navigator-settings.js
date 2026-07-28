@@ -13,7 +13,7 @@ const createNavigatorSettingsState = (settingsSchema) => {
       const oldValue = state[stateVarName];
       // Mutate the Immer draft in place and return nothing. Returning the draft
       // makes easy-peasy re-assign it onto the *previous* committed state before
-      // finalising (see simpleProduce), which then revokes that proxy — so any
+      // finalising (see simpleProduce), which then revokes that proxy -- so any
       // later read of the old state throws "proxy that has been revoked" and
       // white-screens the app (hit when a userSettings change is followed by a
       // navigator change, e.g. toggling Akhand Paatth then selecting a line).

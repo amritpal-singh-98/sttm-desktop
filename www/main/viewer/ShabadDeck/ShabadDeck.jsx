@@ -57,7 +57,7 @@ function ShabadDeck() {
   } = useStoreState((state) => state.userSettings);
   const { containerPadding, lineSpacing } = useStoreState((state) => state.viewerSettings);
   // A primitive, so this only re-renders the deck when the layout genuinely
-  // changes — not on every unrelated settings tick.
+  // changes -- not on every unrelated settings tick.
   const layoutRevision = useStoreState((state) =>
     buildLayoutRevision(state.userSettings, state.viewerSettings.lineSpacing),
   );
@@ -76,8 +76,8 @@ function ShabadDeck() {
 
   // Stable identity so `React.memo(Slide)` isn't defeated: a fresh closure each
   // render made every mounted verse re-render on any ShabadDeck update (e.g. a
-  // speed-slider tick), which on a long Akhand Paatth Shabad — hundreds of
-  // Slides — saturated the main thread and froze the controls. `verseRefs` is a
+  // speed-slider tick), which on a long Akhand Paatth Shabad -- hundreds of
+  // Slides -- saturated the main thread and froze the controls. `verseRefs` is a
   // ref, so an empty dep list is safe.
   const updateVerseRef = useCallback((verseId, ref) => {
     if (ref) {
@@ -309,8 +309,8 @@ function ShabadDeck() {
   // recreating + reconciling them every tick churned garbage and stalled frames
   // (controls felt frozen). With a stable memo the elements are referentially
   // identical, so React bails out of the entire subtree. Deps are exactly the
-  // real inputs — `updateVerseRef` is useCallback([]) and `nextVerse` changes
-  // only when the deck genuinely moves on — so this only rebuilds when the verse
+  // real inputs -- `updateVerseRef` is useCallback([]) and `nextVerse` changes
+  // only when the deck genuinely moves on -- so this only rebuilds when the verse
   // window actually changes (JIT load/prune) or misc-slide state flips.
   const verseSlides = useMemo(
     () =>

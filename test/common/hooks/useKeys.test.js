@@ -5,11 +5,11 @@
 /**
  * `shouldIgnoreShortcut` decides whether a global keyboard shortcut is allowed to
  * fire for a given keydown. It is the broadest shared keyboard path used by
- * Akhand Paatth: every shortcut in the app — including the arrow keys that drive
- * line navigation during a live programme — passes through it.
+ * Akhand Paatth: every shortcut in the app -- including the arrow keys that drive
+ * line navigation during a live programme -- passes through it.
  *
  * jsdom is the right environment here (unlike the scroll-sync suites): the
- * predicate uses only DOM *API* — `closest`, `matches`, `instanceof Element` —
+ * predicate uses only DOM *API* -- `closest`, `matches`, `instanceof Element` --
  * and no layout, all of which jsdom implements faithfully.
  */
 const { shouldIgnoreShortcut } = require('../../../www/main/common/hooks/useKeys');

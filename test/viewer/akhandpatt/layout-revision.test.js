@@ -3,7 +3,7 @@
  *
  * The Akhand Paatth deck holds the reader's place across a reflow by being told
  * that one happened. If a setting that changes a verse's height is missing from
- * that list, nothing breaks loudly — the deck slides the reader's place
+ * that list, nothing breaks loudly -- the deck slides the reader's place
  * away when they adjust it, a defect that is easy to miss. So the list is
  * checked here against the settings the Slide subtree actually reads.
  */

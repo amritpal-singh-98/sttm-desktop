@@ -19,7 +19,7 @@ describe('speedToVersesPerSecond', () => {
     // The unit is the whole point. Screens/second looked right on one display and
     // ran 1.5x fast on the other, because the same Gurbani occupied 14.5 screens
     // on the preview and 9.6 on the projection. Verses/second is content-relative
-    // and therefore correct on any layout — each window converts it through its
+    // and therefore correct on any layout -- each window converts it through its
     // own measured verse height. These bounds are what makes that conversion
     // meaningful, so a change here is a change to the sync contract.
     expect(speedToVersesPerSecond(MIN_SPEED)).toBeCloseTo(0.02, 6);
@@ -30,8 +30,8 @@ describe('speedToVersesPerSecond', () => {
     // ~60,000 lines over 48 hours is roughly 0.35 verses/second. The range was
     // deliberately halved so that reciting pace is a *fast* setting rather than a
     // middling one: reading along with a scrolling page wants noticeably less
-    // than the reciter's own pace, so the low end — where operators actually sit
-    // — needs the resolution. Widening the range again would undo that.
+    // than the reciter's own pace, so the low end -- where operators actually sit
+    // -- needs the resolution. Widening the range again would undo that.
     const recitationPace = 0.35;
     expect(speedToVersesPerSecond(MAX_SPEED)).toBeGreaterThan(recitationPace);
     const speedAtRecitationPace = Array.from(
@@ -60,7 +60,7 @@ describe('speedToVersesPerSecond', () => {
 describe('SPEED_STEP', () => {
   it('lets the steppers reach both ends of the slider exactly', () => {
     // The steppers clamp to the slider's range, so a step size that does not
-    // divide it would leave the last press short of the end and then jump — the
+    // divide it would leave the last press short of the end and then jump -- the
     // control would feel broken at exactly the settings an operator reaches for.
     expect(Number.isInteger(SPEED_STEP)).toBe(true);
     expect(SPEED_STEP).toBeGreaterThan(0);
@@ -111,7 +111,7 @@ describe('normalizeWheelDeltaY', () => {
 describe('timing constants', () => {
   it('broadcasts the scroll anchor at least once per frame', () => {
     // During a wheel gesture and the hand-back pause the preview and projection
-    // move at different rates, so the projection steps once per broadcast — the
+    // move at different rates, so the projection steps once per broadcast -- the
     // interval, not the frame rate, is what the eye sees. Raising this back to
     // one broadcast every other frame reintroduces visible stepping.
     expect(SCROLL_SYNC_INTERVAL_MS).toBeLessThanOrEqual(1000 / 60);
@@ -134,7 +134,7 @@ describe('timing constants', () => {
 describe('wheel glide velocity clamp', () => {
   it('keeps a usable band between the floor and the cap', () => {
     // A plain ease-out swung between a spike as each notch lands and a near-zero
-    // limp as it approaches — the pulsing that reads as judder. The floor removes
+    // limp as it approaches -- the pulsing that reads as judder. The floor removes
     // the tail, the cap trims the spike. Inverting or collapsing them turns the
     // glide back into a step.
     expect(WHEEL_GLIDE_MIN_STEP_PX).toBeGreaterThan(0);

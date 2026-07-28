@@ -50,7 +50,7 @@ describe('readScrollAnchor / resolveAnchorScrollTop', () => {
     // `offsetTop` is measured from the nearest positioned ancestor, not the
     // scroll container, and the deck sets `position: relative`. Dropping the
     // correction for that skew would still round-trip within one window but put
-    // the follower a constant distance out — so assert the stronger property:
+    // the follower a constant distance out -- so assert the stronger property:
     // the anchor read at a given scroll position is the *same* whatever the skew.
     const reference = readScrollAnchor(previewDeck({ scrollTop: 611, padTop: 240 }));
     [40, -220, 1337].forEach((offsetOrigin) => {
@@ -74,7 +74,7 @@ describe('readScrollAnchor / resolveAnchorScrollTop', () => {
   });
 
   it('always selects the verse that actually spans the centre line', () => {
-    // A direct assertion on the binary search, independent of the round trip —
+    // A direct assertion on the binary search, independent of the round trip --
     // an off-by-one that happened to cancel out would pass the tests above.
     const verseHeight = [96, 310, 152, 152, 428, 96, 224, 152, 380, 118];
     const deck = previewDeck({ verseHeight, padTop: 200 });
@@ -97,7 +97,7 @@ describe('readScrollAnchor / resolveAnchorScrollTop', () => {
 describe('anchoring across two windows of different geometry', () => {
   it('puts the same content point on both centre lines', () => {
     // The behaviour the whole sync exists for. Both decks must agree on the
-    // Gurbani, not the pixels — the pixel offsets here differ by 2.3x.
+    // Gurbani, not the pixels -- the pixel offsets here differ by 2.3x.
     const preview = previewDeck({ scrollTop: 700 });
     const projection = projectionDeck();
 

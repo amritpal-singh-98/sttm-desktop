@@ -8,11 +8,11 @@ const RETRY_DELAY_MS = 250;
 
 /**
  * A render error anywhere in a renderer (the navigator or the viewer deck)
- * otherwise unmounts the whole React tree, leaving a blank white window — an
+ * otherwise unmounts the whole React tree, leaving a blank white window -- an
  * especially bad failure mode mid-programme. This boundary contains the blast
- * radius, records the full error + component stack for post-mortem, and — since
+ * radius, records the full error + component stack for post-mortem, and -- since
  * many faults here are transient (e.g. a Realm row revoked by Akhand Paatth's
- * just-in-time loading, replaced moments later by fresh data) — retries a few
+ * just-in-time loading, replaced moments later by fresh data) -- retries a few
  * times before settling on an unobtrusive fallback.
  *
  * The crash log is written to `sttm-crash.log` under the app's userData dir so
@@ -57,7 +57,7 @@ class ErrorBoundary extends React.Component {
     const { hasError, retryCount } = this.state;
     // A retry that commits without throwing means the fault was transient and
     // has cleared, so hand the budget back. Without this the counter only ever
-    // rises, and three unrelated faults recovered hours apart would exhaust it —
+    // rises, and three unrelated faults recovered hours apart would exhaust it --
     // an Akhand Paatth runs for days. A fault that recurs on the retry render
     // never reaches here, because React unwinds back into `hasError` before this
     // commit completes, so a genuinely broken subtree still stops after
@@ -110,7 +110,7 @@ class ErrorBoundary extends React.Component {
     }
 
     // While retrying (hasError but under the cap) render nothing for a beat, then
-    // re-attempt children — a transient fault clears without user intervention.
+    // re-attempt children -- a transient fault clears without user intervention.
     if (hasError) {
       return null;
     }
