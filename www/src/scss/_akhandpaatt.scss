@@ -14,3 +14,16 @@
     position: relative;
   }
 }
+
+// Centred loader shown while the infinite window seeds (e.g. a slow cold open of
+// the database on the first Shabad), so the reader sees progress rather than a
+// blank deck.
+.akhandpatt-loading {
+  align-items: center;
+  display: flex;
+  inset: 0;
+  justify-content: center;
+  pointer-events: none;
+  position: absolute;
+}
+

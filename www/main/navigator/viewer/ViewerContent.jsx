@@ -34,7 +34,11 @@ const ViewerContent = () => {
         /* eslint-disable react/no-unknown-property */
         nodeintegration="true"
         nodeintegrationinsubframes="true"
-        webpreferences="contextIsolation=no"
+        /* backgroundThrottling is not inherited from the embedder: the guest keeps its
+           own preferences, and without this the Akhand Paatth preview — which is the
+           master of the scroll-sync — stops rendering whenever the main window is
+           occluded. See the matching comment on the main window in app.js. */
+        webpreferences="contextIsolation=no,backgroundThrottling=no"
       />
     </div>
   );

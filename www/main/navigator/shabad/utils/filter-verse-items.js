@@ -36,7 +36,12 @@ export const filterOverlayVerseItems = (verses, verseId) => {
     const currentIndex = verses.findIndex((obj) => obj.ID === verseId);
     const currentVerse = verses[currentIndex];
     if (currentVerse) {
-      const Line = { ...currentVerse.toJSON() };
+      // Akhand Paatth materialises its verses to plain objects (see
+      // useAkhandpattScroll) which have no Realm `toJSON`; the navigator's live
+      // Realm verses do. Handle both so the overlay line is built identically.
+      const Line = {
+        ...(typeof currentVerse.toJSON === 'function' ? currentVerse.toJSON() : currentVerse),
+      };
       if (Line.Translations) {
         const lineTranslations = JSON.parse(Line.Translations);
         Line.English = lineTranslations.en.bdb || lineTranslations.en.ms || lineTranslations.en.ssk;

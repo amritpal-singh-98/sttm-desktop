@@ -7,7 +7,13 @@
     background-attachment: fixed;
     background-size: cover;
     overflow-y: hidden;
+    // The hook compensates scrollTop itself after a top-prune; browser scroll
+    // anchoring would add a second, conflicting shift and make the scroll jump
+    // backwards through short Shabads. Disable it so compensation is exact.
+    overflow-anchor: none;
     padding-bottom: 10px;
+    // Positioning context for the centred seeding loader overlay.
+    position: relative;
     width: 100%;
   }
 
