@@ -3,7 +3,7 @@ import PropTypes from 'prop-types';
 import { useStoreState } from 'easy-peasy';
 
 import { useKeys } from '../../common/hooks';
-import { MIN_SPEED, MAX_SPEED } from '../akhandpatt/scroll-config';
+import { MIN_SPEED, MAX_SPEED, SPEED_STEP } from '../akhandpatt/scroll-config';
 
 const SIZE = 40;
 const STROKE = 4;
@@ -103,6 +103,28 @@ const AutoPlayIcon = ({ isSingleDisplay, minimizedBySingleDisplay }) => {
 
   useKeys('Space', 'single', toggleAutoplay);
 
+  // A slider is quick to reach a rough pace with but hard to place exactly: one
+  // pixel of travel is nearly a whole step, so the last few units of a
+  // correction are guesswork. The steppers give the operator an exact,
+  // repeatable nudge for settling on the Granthi's pace once they are close.
+  const stepButton = (direction) => {
+    const isDecrement = direction === 'down';
+    const next = isDecrement ? localSpeed - SPEED_STEP : localSpeed + SPEED_STEP;
+    const clamped = Math.min(MAX_SPEED, Math.max(MIN_SPEED, next));
+
+    return (
+      <button
+        type="button"
+        aria-label={isDecrement ? 'Decrease scroll speed' : 'Increase scroll speed'}
+        className="autoplay-speed-step"
+        disabled={clamped === localSpeed}
+        onClick={() => handleSpeedChange(clamped)}
+      >
+        {isDecrement ? '\u2212' : '+'}
+      </button>
+    );
+  };
+
   return (
     <div
       className={`autoplay-icon-container${isSingleDisplay ? ' single-display' : ''}${
@@ -128,6 +150,7 @@ const AutoPlayIcon = ({ isSingleDisplay, minimizedBySingleDisplay }) => {
           {autoplayToggle ? <PauseIcon size={24} /> : <PlayIcon size={24} />}
         </span>
       </button>
+      {stepButton('down')}
       <input
         aria-label="Scroll speed"
         className="autoplay-speed-slider"
@@ -150,6 +173,7 @@ const AutoPlayIcon = ({ isSingleDisplay, minimizedBySingleDisplay }) => {
         }}
         onChange={(event) => handleSpeedChange(event.target.value)}
       />
+      {stepButton('up')}
       <output className="speed-display" aria-label="Current scroll speed">
         {localSpeed}
       </output>

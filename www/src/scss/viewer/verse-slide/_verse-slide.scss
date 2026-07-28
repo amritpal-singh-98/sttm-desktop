@@ -1,49 +1,69 @@
+// Akhand Paatth renders the *same* Gurbani simultaneously on the operator's
+// preview pane and on the sangat's projection, which are very different sizes
+// (here: 907x497 vs 2560x1440). The preview must represent the projection
+// faithfully — the operator scrolls by what they see — so the deck has to be a
+// true scaled replica of itself: the same lines framed on both screens at the
+// same proportions.
+//
+// The viewer's typography is already `vh`-based (a word is sized from the user's
+// font-size setting in `vh`), so any *fixed* pixel contribution to a verse's
+// height breaks the replica: 10px is 2% of a tall verse on a projector but 7% of
+// a short one on the preview. Measured, that framed 3.75 verses per preview
+// screen against 5.69 on the projection — the operator was reading a different
+// amount of Gurbani from the sangat.
+//
+// Every remaining contribution is expressed in `vh` too, via
+// `akhandpatt-vh()` below.
+//
+// The reference height is the resolution at which these values reproduce the
+// original pixel design exactly. 1080p is a common Gurdwara projector
+// resolution, so a given setting means the same number of pixels there as the
+// equivalent px value always did. Larger displays get proportionally more room
+// by design: the Gurbani grows with the screen, so the space around it must too.
+$akhandpatt-design-height: 1080;
+
+/// Convert a length from the 1080p reference design into viewport units.
+@function akhandpatt-vh($px) {
+  @return strip-unit($px) / $akhandpatt-design-height * 100vh;
+}
+
+// Space between verses, in reference-design pixels. Set at runtime by the Line
+// Spacing control (see `LineSpacingTools`), which is the Akhand Paatth analogue
+// of Padding Tools: in a continuously scrolling document the meaningful
+// adjustment is the air between lines, not the inset of a fixed slide.
+//
+// It is a *unitless* custom property rather than a length so that the same
+// number can be shown to the reader and converted here — one source of truth,
+// and the `vh` conversion cannot be bypassed by a caller passing `px`.
+$akhandpatt-default-spacing: 28;
+
+@function akhandpatt-spacing() {
+  @return calc(
+    var(--akhandpatt-spacing, #{$akhandpatt-default-spacing}) / #{$akhandpatt-design-height} * 100vh
+  );
+}
+
 .akhandpatt-view {
-  // Akhand Paatth shows the same Gurbani at once on the operator's preview and
-  // on the sangat's projection, which are very different sizes. The viewer's
-  // typography is already sized in `vh`, so expressing every remaining
-  // contribution to a verse's height in `vh` too makes the deck a true scaled
-  // replica of itself: the same lines are framed on both screens, so the preview
-  // is an honest picture of what is being projected.
-  //
-  // Fixed `px` spacing breaks that, because it is a far larger share of a short
-  // verse on a small preview than of a tall one on a projector. These three
-  // rules contributed 56px per verse — 22% of a verse on a 2560x1440 display but
-  // 42% of one on a 907x497 preview — which framed 5.69 vs 3.75 verses per
-  // screen. The `vh` values below are the exact equivalents of the previous
-  // pixel values at 1080p-and-up projection heights, so the projected output is
-  // unchanged and it is the preview that now matches it.
   .verse-slide {
     height: auto !important;
-    padding: 0.7vh !important;
+    padding: akhandpatt-spacing() !important;
   }
 
-  .verse-slide-wrapper {
-    align-items: center;
-    display: flex;
-    height: initial;
-    padding: 0.55vh;
-
-    .verse-slide {
-      width: 100%;
-    }
-  }
-
-  // The Gurbani itself is sized per word from the user's font-size setting, so
-  // the heading's own `font-size: 45px` only ever sets the inline strut. On a
-  // projector the words are far taller than that strut and it is invisible, but
-  // on the preview they are shorter, so the fixed strut — not the Gurbani — set
-  // the line box and held every verse 59px tall however small the panel got.
-  // Keeping the strut viewport-relative and well under the words means the line
-  // box always follows the Gurbani on both screens.
+  // `.slide-gurbani` is a heading whose words are each sized individually from
+  // the font-size setting, so its own font-size only ever sets the inline strut
+  // — an effective minimum line height. At 45px that floor was fixed, so on the
+  // preview (where the words are ~3x smaller) the strut, not the Gurbani, set
+  // every line box, holding verses at a constant height however small the panel
+  // got. Expressed in `vh` the floor still applies, and applies equally on both
+  // screens, so it keeps its original purpose without breaking the replica.
   .slide-gurbani {
-    font-size: 1vh;
+    font-size: akhandpatt-vh(45px);
   }
 
   .slide-translation,
   .slide-teeka,
   .slide-transliteration {
-    margin: 0.7vh 0;
+    margin: akhandpatt-spacing() 0;
   }
 }
 

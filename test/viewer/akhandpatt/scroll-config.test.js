@@ -1,6 +1,7 @@
 import {
   MIN_SPEED,
   MAX_SPEED,
+  SPEED_STEP,
   speedToVersesPerSecond,
   normalizeWheelDeltaY,
   WHEEL_STEP_FACTOR,
@@ -21,15 +22,23 @@ describe('speedToVersesPerSecond', () => {
     // and therefore correct on any layout — each window converts it through its
     // own measured verse height. These bounds are what makes that conversion
     // meaningful, so a change here is a change to the sync contract.
-    expect(speedToVersesPerSecond(MIN_SPEED)).toBeCloseTo(0.04, 6);
-    expect(speedToVersesPerSecond(MAX_SPEED)).toBeCloseTo(1, 6);
+    expect(speedToVersesPerSecond(MIN_SPEED)).toBeCloseTo(0.02, 6);
+    expect(speedToVersesPerSecond(MAX_SPEED)).toBeCloseTo(0.5, 6);
   });
 
-  it('places the default speed near the pace of a recited Akhand Paatth', () => {
-    // ~60,000 lines over 48 hours is roughly 0.35 verses/second. Speed 30 is the
-    // shipped default and the pace the feature was calibrated against by hand.
-    expect(speedToVersesPerSecond(30)).toBeGreaterThan(0.25);
-    expect(speedToVersesPerSecond(30)).toBeLessThan(0.4);
+  it('puts a recited Akhand Paatth pace in the upper half of the slider', () => {
+    // ~60,000 lines over 48 hours is roughly 0.35 verses/second. The range was
+    // deliberately halved so that reciting pace is a *fast* setting rather than a
+    // middling one: reading along with a scrolling page wants noticeably less
+    // than the reciter's own pace, so the low end — where operators actually sit
+    // — needs the resolution. Widening the range again would undo that.
+    const recitationPace = 0.35;
+    expect(speedToVersesPerSecond(MAX_SPEED)).toBeGreaterThan(recitationPace);
+    const speedAtRecitationPace = Array.from(
+      { length: MAX_SPEED },
+      (unused, i) => i + MIN_SPEED,
+    ).find((speed) => speedToVersesPerSecond(speed) >= recitationPace);
+    expect(speedAtRecitationPace).toBeGreaterThan(MAX_SPEED / 2);
   });
 
   it('increases monotonically across the slider', () => {
@@ -45,6 +54,17 @@ describe('speedToVersesPerSecond', () => {
     expect(speedToVersesPerSecond(-500)).toBe(speedToVersesPerSecond(MIN_SPEED));
     expect(speedToVersesPerSecond(101)).toBe(speedToVersesPerSecond(MAX_SPEED));
     expect(speedToVersesPerSecond(1e9)).toBe(speedToVersesPerSecond(MAX_SPEED));
+  });
+});
+
+describe('SPEED_STEP', () => {
+  it('lets the steppers reach both ends of the slider exactly', () => {
+    // The steppers clamp to the slider's range, so a step size that does not
+    // divide it would leave the last press short of the end and then jump — the
+    // control would feel broken at exactly the settings an operator reaches for.
+    expect(Number.isInteger(SPEED_STEP)).toBe(true);
+    expect(SPEED_STEP).toBeGreaterThan(0);
+    expect((MAX_SPEED - MIN_SPEED + 1) % SPEED_STEP).toBe(0);
   });
 });
 

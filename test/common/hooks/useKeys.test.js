@@ -4,10 +4,9 @@
 
 /**
  * `shouldIgnoreShortcut` decides whether a global keyboard shortcut is allowed to
- * fire for a given keydown. It is the single highest-blast-radius change the
- * Akhand Paatth work made to shared (non-akhandpatt) code: every shortcut in the
- * app — including the arrow keys that drive line navigation during a live
- * programme — passes through it.
+ * fire for a given keydown. It is the broadest shared keyboard path used by
+ * Akhand Paatth: every shortcut in the app — including the arrow keys that drive
+ * line navigation during a live programme — passes through it.
  *
  * jsdom is the right environment here (unlike the scroll-sync suites): the
  * predicate uses only DOM *API* — `closest`, `matches`, `instanceof Element` —
@@ -56,7 +55,7 @@ describe('shouldIgnoreShortcut', () => {
       });
     });
 
-    it('honours .disable-kb-shortcuts on an ancestor, not just the target', () => {
+    it('honours .disable-kb-shortcuts on an ancestor as well as the target', () => {
       const $ = mount('<div class="disable-kb-shortcuts"><span id="inner"></span></div>');
       expect(shouldIgnoreShortcut(keydown($('#inner'), 'ArrowDown'))).toBe(true);
     });
@@ -80,7 +79,7 @@ describe('shouldIgnoreShortcut', () => {
     /**
      * REGRESSION GUARD. A button keeps DOM focus after a mouse click, so a
      * blanket "ignore shortcuts while a button is focused" rule silently kills
-     * arrow-key line navigation for the rest of the session. Only the keys the
+     * arrow-key line navigation until focus moves elsewhere. Only the keys the
      * button acts on natively may be suppressed.
      */
     it('still allows arrow-key navigation', () => {
