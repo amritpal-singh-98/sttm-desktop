@@ -30,6 +30,8 @@ const prodConfig = require('./config.prod.json');
 const defaultPrefs = require('./www/configs/defaults.json');
 const themes = require('./www/configs/themes.json');
 const Analytics = require('./analytics');
+// Beta pilot only; see packaging/BETA-PILOT.md.
+const betaDiagnostics = require('./beta-diagnostics');
 
 // Are we packaging for a platform's app store?
 const appstore = false;
@@ -604,6 +606,8 @@ app.on('open-url', (event, url) => {
 });
 
 app.on('ready', () => {
+  betaDiagnostics.start();
+
   // Retrieve the userid value, and if it's not there, assign it a new uuid.
   let userId = store.get('userId');
 

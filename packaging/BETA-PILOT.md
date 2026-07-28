@@ -9,7 +9,7 @@ Keep it that way. If a fix is needed, make it on the feature branch and rebase t
 
 ## What this branch changes, and why
 
-All of it is in `package.json`.
+Everything below is in `package.json`, apart from one added file.
 
 | Change | Reason |
 | --- | --- |
@@ -18,8 +18,43 @@ All of it is in `package.json`.
 | `build.win.icon` → `assets/STTM-beta.ico`, `build.mac.icon` → `assets/STTM-beta.icns` | Same as the official beta track. Makes the two apps distinguishable in the taskbar. |
 | `build.appId` → `org.khalisfoundation.sttm.beta` | **The one deliberate divergence from `packaging/release`.** NSIS derives its uninstall registry key from `UUID.v5(appId)`, so sharing the upstream `appId` would make this installer treat an existing stable SikhiToTheMax install as the same product and uninstall it. The point of the pilot is that the operator can fall back to the stable app, so the two must coexist. |
 | `build.publish` → GitHub provider on the fork | Upstream publishes to `s3://sttm-releases`. Left alone, a pilot build would poll the *maintainers'* beta channel and could replace itself with an unrelated build mid-programme. Pointing it at the fork also means fixes can be shipped to the pilot machine during testing. |
+| `build.publish.channel` → `beta` | `electron-updater` derives the channel from the tag's prerelease identifier and so asks for `beta.yml` first, falling back to `latest.yml` only after a 404. Setting this makes electron-builder emit `beta.yml`, so the first request succeeds instead of relying on the fallback. |
 
 The fork is public, so `electron-updater` reads it anonymously — no token is baked into the app.
+
+One file is added: `beta-diagnostics.js`, described below.
+
+## Diagnostics
+
+A pilot only pays for itself if a fault reported from a Gurdwara can actually be diagnosed. The
+beta therefore records its session to `%APPDATA%\SikhiToTheMax Beta\logs\main.log`, interleaved
+with the updater output already written there.
+
+`beta-diagnostics.js` is driven entirely from the main process, through public Electron events and
+`executeJavaScript`. **It touches no application code**, so the feature source shipped to pilot
+machines is byte-identical to the source under review in the pull request — a pilot that tests
+different code from the one being merged is not a pilot. It also means this branch never conflicts
+with the feature branch on a rebase.
+
+Recorded:
+
+| Prefix | Contents |
+| --- | --- |
+| `[session]` | App and Electron versions, OS, and the display topology — re-logged whenever a monitor is added, removed or reconfigured. |
+| `[settings]` | The settings governing the scroll (mode, autoplay, speed, font size, line spacing, larivaar, translations), logged at startup and then **only when one changes**, so a trace can be read against what the operator had configured. |
+| `[scroll:preview]`, `[scroll:projection]` | The Akhand Paatth scroll trace from `scroll-debug.js`, labelled by surface. The two decks scroll in lock-step and a fault usually shows in only one, so telling them apart is the first thing anyone needs. |
+| `[renderer:…]` | Renderer warnings, errors, crashes (`render-process-gone`) and hangs. |
+| Unhandled | Main-process exceptions and rejections, via `log.catchErrors({ showDialog: false })` — logged without ever putting a dialog on the projection screen. |
+
+Cost. The scroll trace records discrete deck decisions (seed, append, prepend, prune, anchor
+compensation), not frames, so it accumulates in the renderer's existing bounded ring buffer and is
+drained in one batch every 5 seconds; the render thread performs no I/O and never crosses the
+process boundary per event. Measured at roughly 125 KB/hour under continuous scrolling, so a
+48-hour Akhand Paatth produces about 6 MB. `main.log` rotates to `main.old.log` at 8 MB, bounding
+disk use at 16 MB whatever happens.
+
+To collect logs from a pilot machine, copy that `logs` folder. Nothing in it is personal beyond
+the Gurbani being displayed.
 
 ## Building
 
