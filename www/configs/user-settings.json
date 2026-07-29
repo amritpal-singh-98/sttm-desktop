@@ -190,14 +190,14 @@
       "disableWhen": "content3-visibility"
     },
     "akhandpatt": {
-      "title": "AKHAND_PATH_VIEW",
+      "title": "AKHAND_PAATTH_VIEW",
       "notes": "CHROMECAST_UNAVAILABLE",
       "initialValue": false,
       "disableSetting": "display-next-line"
     },
     "display-next-line": {
       "title": "NEXT_LINE",
-      "notes": "AKHAND_PATH_UNAVAILABLE",
+      "notes": "AKHAND_PAATTH_UNAVAILABLE",
       "initialValue": false,
       "disableWhen": "akhandpatt"
     },
