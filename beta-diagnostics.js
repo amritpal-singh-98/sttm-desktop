@@ -8,8 +8,8 @@
  * This module exists only on the `beta/akhandpatt-pilot` branch. It is deliberately
  * written to touch no application code: everything is driven from the main process
  * through public Electron events and `executeJavaScript`, so the feature source shipped
- * to pilot machines stays byte-identical to the source under review in the pull request.
- * A pilot that tests different code from the one being merged is not a pilot.
+ * to pilot machines stays byte-identical to the source on `dev`. A pilot that tests
+ * different code from the one being proposed is not a pilot.
  *
  * What lands in the log, all interleaved chronologically in `main.log` alongside the
  * updater output that is already written there:
