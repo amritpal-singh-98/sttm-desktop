@@ -16,7 +16,7 @@ Everything below is in `package.json`, apart from one added file.
 | `productName` -> `SikhiToTheMax Beta` | Electron derives `userData` from `productName`, so the beta automatically gets its own `%APPDATA%\SikhiToTheMax Beta` -- separate preferences, Gurbani database, auth token and single-instance lock. Also gives it a separate install directory and Start Menu entry. |
 | `version` -> `9.3.2-beta.0` | Mirrors the `master`/beta track that `packaging/release` produces. It also makes `electron-updater` accept prereleases: `allowPrerelease` defaults to true when the running app's own version has a prerelease component, so no code change is needed for the beta to see `beta.1`, `beta.2`, and so on. |
 | `build.win.icon` -> `assets/STTM-beta.ico`, `build.mac.icon` -> `assets/STTM-beta.icns` | Same as the official beta track. Makes the two apps distinguishable in the taskbar. |
-| `build.appId` -> `org.khalisfoundation.sttm.beta` | **The one deliberate divergence from `packaging/release`.** NSIS derives its uninstall registry key from `UUID.v5(appId)`, so sharing the upstream `appId` would make this installer treat an existing stable SikhiToTheMax install as the same product and uninstall it. The point of the pilot is that the operator can fall back to the stable app, so the two must coexist. |
+| `build.appId` -> `org.khalisfoundation.sttm.beta` | **The one deliberate divergence from `packaging/release`.** NSIS derives its uninstall registry key from `UUID.v5(appId)`, so sharing the upstream `appId` would make this installer treat an existing stable SikhiToTheMax install as the same product and uninstall it. The point of the pilot is that the operator can fall back to the stable app, so the two must coexist. Confirmed after installing: the beta registers under `324199ed-7dd4-58ac-848a-b7db64ec13f4`, where the stable app would use `d1816815-e720-53cb-a6b9-090f127c4be2`. |
 | `build.publish` -> GitHub provider on the fork | Upstream publishes to `s3://sttm-releases`. Left alone, a pilot build would poll the *maintainers'* beta channel and could replace itself with an unrelated build mid-programme. Pointing it at the fork also means fixes can be shipped to the pilot machine during testing. |
 | `build.publish.channel` -> `beta` | `electron-updater` derives the channel from the tag's prerelease identifier and so asks for `beta.yml` first, falling back to `latest.yml` only after a 404. Setting this makes electron-builder emit `beta.yml`, so the first request succeeds instead of relying on the fallback. |
 
@@ -114,21 +114,49 @@ gh release create v9.3.2-beta.0 --repo amritpal-singh-98/sttm-desktop --prerelea
 The same can be done through the GitHub web interface: *Releases* -> *Draft a new release*, create
 the tag, tick *Set as a pre-release*, and attach both files.
 
+Once published, an installed build logs the outcome of its check on the next launch:
+
+```
+Checking for update
+Update for version 9.3.2-beta.0 is not available (latest version: 9.3.2-beta.0, downgrade is disallowed).
+```
+
+That line confirms the whole chain -- the fork is reachable, the beta channel resolved, and the
+manifest parsed. Before the release existed the same check failed with an XML parse error, so it is
+a useful thing to look for when a new beta does not appear to be reaching the pilot machine.
+
 ## Installing on a pilot machine
 
 The beta installs **alongside** the normal SikhiToTheMax rather than replacing it, so if anything
 goes wrong during a programme the operator can close it and open the usual app, which is untouched
 and still has its own settings and database.
 
-1. Copy `SikhiToTheMaxSetup-<version>.exe` to the machine and run it.
-2. Windows will show **"Windows protected your PC"**. Choose **More info**, then **Run anyway**.
+1. Close SikhiToTheMax Beta if a previous version is already running -- the installer cannot
+   replace files that are in use, and says so up front.
+2. Copy `SikhiToTheMaxSetup-<version>.exe` to the machine and run it.
+3. Windows will show **"Windows protected your PC"**. Choose **More info**, then **Run anyway**.
    This appears because the installer is not code-signed, which is also true of the official
    SikhiToTheMax builds.
-3. The installer needs administrator rights and creates a separate **SikhiToTheMax Beta** entry in
-   the Start Menu, with the grey beta icon.
-4. **The first launch downloads the Gurbani database (around 215 MB), so the machine needs an
+4. The installer requests administrator rights, so a UAC prompt follows. It creates a separate
+   **SikhiToTheMax Beta** entry in the Start Menu, with the grey beta icon.
+5. **The first launch downloads the Gurbani database (around 215 MB), so the machine needs an
    internet connection for that first run.** It has its own copy, separate from the normal app's.
    Later launches work offline.
+
+### If the installer says the app "cannot be closed"
+
+Partway through, the installer may show *"SikhiToTheMax Beta cannot be closed. Please close it
+manually and click Retry to continue."* **Click Retry, not Cancel.**
+
+The message is misleading. electron-builder reuses it for two unrelated failures, and this is the
+second one: `extractAppPackage.nsh` shows it when the atomic copy from the temporary extraction
+folder into the install folder fails five times in a row, which on a clean machine is normally
+antivirus holding the 166 MB executable open while it scans it. Nothing needs closing -- verified
+here by watching the process list throughout a failing install, where the only matching process was
+the installer itself.
+
+Retry falls through to a fallback that extracts straight into the install folder and generally
+succeeds. Cancel aborts the install outright, leaving nothing behind.
 
 To go back to the normal app, just open SikhiToTheMax as usual -- nothing needs uninstalling. The
 beta can be removed at any time from *Add or remove programs*, where it appears as its own entry.
