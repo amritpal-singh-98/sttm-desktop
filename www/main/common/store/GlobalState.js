@@ -1,7 +1,7 @@
 /* eslint-disable no-param-reassign */
 import { createStore, action } from 'easy-peasy';
 
-import { DEFAULT_LINE_SPACING, DEFAULT_OVERLAY } from '../constants';
+import { DEFAULT_LINE_SPACING, DEFAULT_OVERLAY, DEFAULT_VERSE_SPACING } from '../constants';
 
 import createUserSettingsState from './user-settings/create-user-settings-state';
 import createNavigatorSettingsState from './navigator-settings/create-navigator-settings';
@@ -82,16 +82,23 @@ const GlobalState = createStore({
       right: 0,
       bottom: 0,
     },
-    // Space between verses in Akhand Paatth view, in reference-design pixels
-    // (see `_verse-slide.scss`). Sits beside `containerPadding` because it is
-    // the same kind of setting -- a viewer layout preference the reader adjusts
-    // live from the deck -- and so it inherits the Settings page's reset button.
+    // Akhand Paatth spacing, in reference-design pixels (see `_verse-slide.scss`).
+    // `verseSpacing` is the air around a verse and so sets the gap between verses;
+    // `lineSpacing` is the gap between the lines within one. Both sit beside
+    // `containerPadding` because they are the same kind of setting -- a viewer
+    // layout preference the reader adjusts live from the deck -- and so they
+    // inherit the Settings page's reset button.
+    verseSpacing: DEFAULT_VERSE_SPACING,
     lineSpacing: DEFAULT_LINE_SPACING,
     quickTools: false,
     paddingTools: false,
     setPadding: action((state, payload) => {
       broadcastViewerSetting('setPadding', payload);
       state.containerPadding[payload.type] = payload.value;
+    }),
+    setVerseSpacing: action((state, payload) => {
+      broadcastViewerSetting('setVerseSpacing', payload);
+      state.verseSpacing = payload;
     }),
     setLineSpacing: action((state, payload) => {
       broadcastViewerSetting('setLineSpacing', payload);

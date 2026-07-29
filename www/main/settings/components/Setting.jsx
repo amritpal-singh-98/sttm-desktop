@@ -4,7 +4,7 @@ import { useStoreState, useStoreActions } from 'easy-peasy';
 
 import { Switch, Checkbox } from '../../common/sttm-ui';
 import { convertToCamelCase } from '../../common/utils';
-import { DEFAULT_LINE_SPACING } from '../../common/constants';
+import { DEFAULT_LINE_SPACING, DEFAULT_VERSE_SPACING } from '../../common/constants';
 import { settings } from '../../../configs/user-settings.json';
 
 const remote = require('@electron/remote');
@@ -16,7 +16,9 @@ const Setting = ({ settingObj, stateVar, stateFunction }) => {
   const { title, type, min, max, step, options } = settingObj;
   const userSettings = useStoreState((state) => state.userSettings);
   const userSettingsActions = useStoreActions((state) => state.userSettings);
-  const { containerPadding, lineSpacing } = useStoreState((state) => state.viewerSettings);
+  const { containerPadding, verseSpacing, lineSpacing } = useStoreState(
+    (state) => state.viewerSettings,
+  );
 
   const { disabledContent, filteredBaniOptions } = useStoreState((state) => state.navigator);
 
@@ -93,18 +95,23 @@ const Setting = ({ settingObj, stateVar, stateFunction }) => {
         );
       }
     });
-    // Akhand Paatth view swaps Padding Tools for the equivalent Line Spacing
-    // control, so this button restores both -- one "reset the deck's spacing".
-    if (lineSpacing !== DEFAULT_LINE_SPACING) {
-      global.platform.ipc.send(
-        'update-global-setting',
-        JSON.stringify({
-          actionName: 'setLineSpacing',
-          payload: DEFAULT_LINE_SPACING,
-          settingType: 'viewerSettings',
-        }),
-      );
-    }
+    // Akhand Paatth view swaps Padding Tools for the equivalent Spacing control,
+    // so this button restores both -- one "reset the deck's spacing".
+    [
+      { current: verseSpacing, fallback: DEFAULT_VERSE_SPACING, actionName: 'setVerseSpacing' },
+      { current: lineSpacing, fallback: DEFAULT_LINE_SPACING, actionName: 'setLineSpacing' },
+    ].forEach(({ current, fallback, actionName }) => {
+      if (current !== fallback) {
+        global.platform.ipc.send(
+          'update-global-setting',
+          JSON.stringify({
+            actionName,
+            payload: fallback,
+            settingType: 'viewerSettings',
+          }),
+        );
+      }
+    });
   };
 
   const handleReset = (inputAction) => {

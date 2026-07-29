@@ -27,26 +27,42 @@ $akhandpatt-design-height: 1080;
   @return strip-unit($px) / $akhandpatt-design-height * 100vh;
 }
 
-// Space between verses, in reference-design pixels. Set at runtime by the Line
+// Akhand Paatth spacing, in reference-design pixels. Set at runtime by the
 // Spacing control (see `LineSpacingTools`), which is the Akhand Paatth analogue
 // of Padding Tools: in a continuously scrolling document the meaningful
-// adjustment is the air between lines, not the inset of a fixed slide.
+// adjustment is the air around and inside a verse, not the inset of a fixed
+// slide.
 //
-// It is a *unitless* custom property rather than a length so that the same
+// Two axes, because they do different jobs. The verse axis pads each verse and
+// so sets the gap between one verse and the next; the line axis separates the
+// Gurbani from its translation, transliteration and teeka. Held apart, the
+// reader can bind a verse's own lines together while still spacing verses
+// generously -- one value could only ever trade one against the other.
+//
+// Both are *unitless* custom properties rather than lengths so that the same
 // number can be shown to the reader and converted here -- one source of truth,
 // and the `vh` conversion cannot be bypassed by a caller passing `px`.
-$akhandpatt-default-spacing: 28;
+$akhandpatt-default-verse-spacing: 32;
+$akhandpatt-default-line-spacing: 14;
 
-@function akhandpatt-spacing() {
+@function akhandpatt-verse-spacing() {
   @return calc(
-    var(--akhandpatt-spacing, #{$akhandpatt-default-spacing}) / #{$akhandpatt-design-height} * 100vh
+    var(--akhandpatt-verse-spacing, #{$akhandpatt-default-verse-spacing}) /
+      #{$akhandpatt-design-height} * 100vh
+  );
+}
+
+@function akhandpatt-line-spacing() {
+  @return calc(
+    var(--akhandpatt-line-spacing, #{$akhandpatt-default-line-spacing}) /
+      #{$akhandpatt-design-height} * 100vh
   );
 }
 
 .akhandpatt-view {
   .verse-slide {
     height: auto !important;
-    padding: akhandpatt-spacing() !important;
+    padding: akhandpatt-verse-spacing() !important;
   }
 
   // `.slide-gurbani` is a heading whose words are each sized individually from
@@ -63,7 +79,7 @@ $akhandpatt-default-spacing: 28;
   .slide-translation,
   .slide-teeka,
   .slide-transliteration {
-    margin: akhandpatt-spacing() 0;
+    margin: akhandpatt-line-spacing() 0;
   }
 }
 
@@ -208,6 +224,21 @@ $akhandpatt-default-spacing: 28;
 
   &-announcement {
     justify-content: center;
+  }
+
+  // Akhand Paatth offers two spacing axes where Padding Tools offers four edges.
+  // Distributing two controls over a full-height panel strands them at the
+  // extreme ends, and the lower one lands under the autoplay controller. This
+  // variant lets the panel hug its content instead, which keeps the pair
+  // together, clears the controller, and stops a mostly-empty panel covering
+  // Gurbani it has no need to cover. The four-edge layout above is untouched.
+  &-spacing {
+    height: auto;
+    justify-content: flex-start;
+
+    > :last-child {
+      margin-bottom: 0;
+    }
   }
 
   &-item {

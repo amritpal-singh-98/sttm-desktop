@@ -1,7 +1,10 @@
 const fs = require('fs');
 const path = require('path');
 
-const { DEFAULT_LINE_SPACING } = require('../../../www/main/common/constants');
+const {
+  DEFAULT_LINE_SPACING,
+  DEFAULT_VERSE_SPACING,
+} = require('../../../www/main/common/constants');
 
 const SCSS_PATH = path.join(
   __dirname,
@@ -64,29 +67,43 @@ describe('Akhand Paatth verse spacing', () => {
       );
       // Only unitless numbers (line-height, z-index, opacity) and vh may remain.
       const offenders = lengths.filter(
-        (line) => !/vh|akhandpatt-vh\(\)|akhandpatt-spacing\(\)/.test(line),
+        (line) => !/vh|akhandpatt-vh\(\)|akhandpatt-(verse|line)-spacing\(\)/.test(line),
       );
       expect(offenders).toEqual([]);
     });
   });
 
-  // The stylesheet cannot import the JavaScript constant, so the default is
-  // written twice: once as the value the store and the Line Spacing control
-  // work in, and once as the CSS fallback. They must not drift, or a deck that
-  // somehow renders before the store has set the custom property would lay out
+  // The stylesheet cannot import the JavaScript constants, so each default is
+  // written twice: once as the value the store and the Spacing control work in,
+  // and once as the CSS fallback. They must not drift, or a deck that somehow
+  // renders before the store has set the custom properties would lay out
   // differently from one that has.
-  it('keeps the SCSS fallback in step with DEFAULT_LINE_SPACING', () => {
-    const match = source.match(/\$akhandpatt-default-spacing:\s*(\d+)\s*;/);
+  it.each([
+    ['verse', DEFAULT_VERSE_SPACING],
+    ['line', DEFAULT_LINE_SPACING],
+  ])('keeps the SCSS %s-spacing fallback in step with its constant', (axis, expected) => {
+    const match = source.match(new RegExp(`\\$akhandpatt-default-${axis}-spacing:\\s*(\\d+)\\s*;`));
     expect(match).not.toBeNull();
-    expect(Number(match[1])).toBe(DEFAULT_LINE_SPACING);
+    expect(Number(match[1])).toBe(expected);
+  });
+
+  // Verses need more air around them than their own lines need between them, or
+  // the deck reads as an undifferentiated column and the sangat cannot see where
+  // one verse ends. Asserted because it is the reason there are two axes at all.
+  it('separates verses more generously than the lines within one', () => {
+    expect(DEFAULT_VERSE_SPACING).toBeGreaterThan(DEFAULT_LINE_SPACING);
   });
 
   // The reference height is what makes a spacing value mean a fixed number of
-  // pixels on the modal Gurdwara projector, which is how the default was chosen.
+  // pixels on the modal Gurdwara projector, which is how the defaults were
+  // chosen.
   it('converts against the 1080p reference design', () => {
     expect(source).toMatch(/\$akhandpatt-design-height:\s*1080\s*;/);
     expect(source).toMatch(
-      /var\(--akhandpatt-spacing[^)]*\)\s*\/\s*#\{\$akhandpatt-design-height\}/,
+      /var\(--akhandpatt-verse-spacing[^)]*\)\s*\/\s*#\{\$akhandpatt-design-height\}/,
+    );
+    expect(source).toMatch(
+      /var\(--akhandpatt-line-spacing[^)]*\)\s*\/\s*#\{\$akhandpatt-design-height\}/,
     );
   });
 });

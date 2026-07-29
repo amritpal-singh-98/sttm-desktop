@@ -56,11 +56,13 @@ function ShabadDeck() {
     teekaSource,
     translationEnglishSource,
   } = useStoreState((state) => state.userSettings);
-  const { containerPadding, lineSpacing } = useStoreState((state) => state.viewerSettings);
+  const { containerPadding, verseSpacing, lineSpacing } = useStoreState(
+    (state) => state.viewerSettings,
+  );
   // A primitive, so this only re-renders the deck when the layout genuinely
   // changes -- not on every unrelated settings tick.
   const layoutRevision = useStoreState((state) =>
-    buildLayoutRevision(state.userSettings, state.viewerSettings.lineSpacing),
+    buildLayoutRevision(state.userSettings, state.viewerSettings),
   );
   const [activeVerse, setActiveVerse] = useState([]);
   const [nextVerse, setNextVerse] = useState({});
@@ -356,9 +358,10 @@ function ShabadDeck() {
         style={{
           ...applyTheme(),
           // Consumed by the `.akhandpatt-view` rules in `_verse-slide.scss`,
-          // which convert it from reference-design pixels to viewport units.
-          // Inert outside Akhand Paatth view, where nothing reads it.
-          '--akhandpatt-spacing': lineSpacing,
+          // which convert them from reference-design pixels to viewport units.
+          // Inert outside Akhand Paatth view, where nothing reads them.
+          '--akhandpatt-verse-spacing': verseSpacing,
+          '--akhandpatt-line-spacing': lineSpacing,
         }}
       >
         {!minimizedBySingleDisplay && (
