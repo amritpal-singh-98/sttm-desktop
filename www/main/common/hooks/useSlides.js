@@ -81,6 +81,13 @@ export const useSlides = () => {
   };
 
   const displayAnandSahibBhog = ({ openedFrom, paneId = null }) => {
+    // The viewer only renders a ceremony when it is not showing a misc slide, so
+    // leaving that flag set here would silently swallow the request -- which is
+    // what happens when this is opened straight after Waheguru or Mool Mantar.
+    // Every other route into the viewer clears it the same way.
+    if (isMiscSlide) {
+      setIsMiscSlide(false);
+    }
     if (isSundarGutkaBani) {
       setIsSundarGutkaBani(false);
     }

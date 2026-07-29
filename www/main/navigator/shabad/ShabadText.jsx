@@ -56,6 +56,7 @@ export const ShabadText = ({
     activePaneId,
     shortcuts,
     lineNumber,
+    verseSelectionNonce,
   } = useStoreState((state) => state.navigator);
 
   const { baniLength, liveFeed, autoplayDelay, autoplayToggle, intelligentSpacebar, akhandpatt } =
@@ -72,6 +73,7 @@ export const ShabadText = ({
     setCeremonyId,
     setIsCeremonyBani,
     setIsSundarGutkaBani,
+    setVerseSelectionNonce,
     savedCrossPlatformId,
   } = useStoreActions((actions) => actions.navigator);
 
@@ -83,6 +85,12 @@ export const ShabadText = ({
     if (newTraversedVerse === FLOWER_VERSE_ID) {
       return;
     }
+    // Every deliberate move to a line funnels through here, so this is where we
+    // record that one happened. `activeVerseId` alone cannot carry that: picking
+    // the line that is already active leaves it unchanged, and Akhand Paatth --
+    // where the deck scrolls away from the active line without reselecting it --
+    // then has no way to tell "go back to that line" from "nothing happened".
+    setVerseSelectionNonce(verseSelectionNonce + 1);
     if (activePaneId !== currentPane) {
       setActivePaneId(currentPane);
     }

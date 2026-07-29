@@ -124,6 +124,7 @@ const MAX_SEED_ATTEMPTS = 25;
  * @param {number} params.scrollSpeed The `akhandpatt-scroll-speed` setting (1-100)
  * @param {number|null} params.seedShabadId The Shabad to seed the window from
  * @param {number} params.activeVerseId The verse to align to when (re)seeding
+ * @param {number} params.verseSelectionNonce Changes on every deliberate verse selection
  * @param {boolean} params.liveFeed Whether the overlay feed is live
  * @param {object[]} params.activeVerse The verses currently rendered by the deck
  * @param {(verses: object[]) => void} params.setActiveVerse Setter the hook uses to grow/prune the window
@@ -138,6 +139,7 @@ export const useAkhandpattScroll = ({
   scrollSpeed,
   seedShabadId,
   activeVerseId,
+  verseSelectionNonce,
   liveFeed,
   activeVerse,
   setActiveVerse,
@@ -859,6 +861,11 @@ export const useAkhandpattScroll = ({
   // rebuild on its own), the line must have scrolled off the top and been pruned
   // -- rebuild the window from the seed so it remounts, then the seed effect
   // centres it. A brand-new seed is left entirely to the seed effect.
+  //
+  // `verseSelectionNonce` is in the dependencies so that reselecting the line
+  // that is *already* active still seeks. The deck scrolls away from the active
+  // line without changing it, so without this the obvious way to get back to a
+  // line -- click it in the navigator -- would silently do nothing.
   useEffect(() => {
     if (!akhandpatt || !activeVerseId) {
       return;
@@ -872,7 +879,7 @@ export const useAkhandpattScroll = ({
       windowSeedRef.current = null;
       setSeedNonce((nonce) => nonce + 1);
     }
-  }, [akhandpatt, activeVerseId, seedShabadId]);
+  }, [akhandpatt, activeVerseId, verseSelectionNonce, seedShabadId]);
 
   // Apply pending scroll-anchor compensation (top prune or backward prepend) and
   // seed seeks once the DOM reflects the latest verses. useLayoutEffect keeps
