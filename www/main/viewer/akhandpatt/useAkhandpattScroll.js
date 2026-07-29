@@ -1021,7 +1021,9 @@ export const useAkhandpattScroll = ({
     // nudge or a seek) so toggling play/pause never causes a jump.
     scrollTopFloatRef.current = container.scrollTop;
 
-    const step = (timestamp) => {
+    let reportedStepFault = false;
+
+    const stepFrame = (timestamp) => {
       const deltaSeconds = (timestamp - lastTimestamp) / 1000;
       lastTimestamp = timestamp;
 
@@ -1031,7 +1033,6 @@ export const useAkhandpattScroll = ({
       // frame's delta is a single frame -- never the whole hold -- so there is no
       // catch-up jump.
       if (!isPlayingRef.current || manualScrollRef.current || seekingRef.current) {
-        rafId = requestAnimationFrame(step);
         return;
       }
 
@@ -1083,8 +1084,28 @@ export const useAkhandpattScroll = ({
           pruneTopShabad();
         }
       }
+    };
 
-      rafId = requestAnimationFrame(step);
+    // The frame body is wrapped so the next frame is always scheduled. It calls
+    // out to layout measurement, cross-window sync and the just-in-time loaders;
+    // a throw from any of them would otherwise skip the `requestAnimationFrame`
+    // and stop the scroll dead, silently and permanently -- a React error
+    // boundary cannot see a fault raised inside a callback. On an unattended
+    // overnight reading that is the worst failure available, so a broken frame
+    // is reported once and the reading carries on.
+    const step = (timestamp) => {
+      try {
+        stepFrame(timestamp);
+      } catch (error) {
+        traceScroll('stepFailed', { message: error && error.message });
+        if (!reportedStepFault) {
+          reportedStepFault = true;
+          // eslint-disable-next-line no-console
+          console.error('[akhandpatt] scroll frame failed; continuing', error);
+        }
+      } finally {
+        rafId = requestAnimationFrame(step);
+      }
     };
 
     rafId = requestAnimationFrame(step);
