@@ -67,11 +67,11 @@ $akhandpatt-default-line-spacing: 14;
 
   // `.slide-gurbani` is a heading whose words are each sized individually from
   // the font-size setting, so its own font-size only ever sets the inline strut
-  // -- an effective minimum line height. At 45px that floor was fixed, so on the
-  // preview (where the words are ~3x smaller) the strut, not the Gurbani, set
-  // every line box, holding verses at a constant height however small the panel
-  // got. Expressed in `vh` the floor still applies, and applies equally on both
-  // screens, so it keeps its original purpose without breaking the replica.
+  // -- an effective minimum line height. The floor has to scale with the
+  // viewport: a fixed one would dominate on the preview, where the words are
+  // ~3x smaller, setting every line box itself and holding verses at a constant
+  // height however small the panel got. In `vh` it applies equally on both
+  // screens, keeping its purpose without breaking the scaled replica.
   .slide-gurbani {
     font-size: akhandpatt-vh(45px);
   }

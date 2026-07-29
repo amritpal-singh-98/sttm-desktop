@@ -8,6 +8,12 @@ Reached only from `ShabadDeck` when the `akhandpatt` user setting is on. The one
 exception is `scroll-config.js`, whose speed range the scroll control reads so
 that its slider and the scroll loop cannot disagree about the bounds.
 
+This folder is logic only. The controls the operator sees are components in
+`viewer/Slide/` -- `AutoPlayIcon` (play/pause, speed) and `SpacingTools` -- and
+the layout lives in `src/scss/viewer/verse-slide/_verse-slide.scss` (the verse
+boxes and both spacing axes), `src/scss/viewer/shabad-deck/_shabad-deck.scss`
+(the scrolling container) and `src/scss/_akhandpatt.scss` (the loading state).
+
 ## Vocabulary
 
 The words below are used throughout this folder and are load-bearing -- several

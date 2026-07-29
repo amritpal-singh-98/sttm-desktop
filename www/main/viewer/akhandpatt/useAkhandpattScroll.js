@@ -226,6 +226,12 @@ export const useAkhandpattScroll = ({
   // Set when the deck has been reflowed by a setting change and the scroll loop
   // has not yet re-pinned the reader's place. Consumed once, on the next frame.
   const relayoutPendingRef = useRef(false);
+  // The content point the reader is on, refreshed every frame the layout is
+  // quiet and pinned back whenever it is not. A ref rather than a local of the
+  // scroll loop because the reflow is signalled from a layout effect, which has
+  // to read the anchor captured before the reflow -- and does so while the DOM
+  // is still unpainted, so the correction lands in the same frame as the change.
+  const heldAnchorRef = useRef(null);
   useEffect(() => {
     speedRef.current = scrollSpeed;
   }, [scrollSpeed]);
@@ -244,19 +250,6 @@ export const useAkhandpattScroll = ({
   useEffect(() => {
     isPlayingRef.current = isPlaying;
   }, [isPlaying]);
-  // A setting that reflows the deck (line spacing, a font size, a visibility
-  // toggle -- see `layout-revision.js`) changes how much content sits above the
-  // centre line without changing the container's size, so the viewport repair --
-  // which watches for size changes -- would not notice and the reader's place
-  // would slide away under them. The hook deliberately does not care *which*
-  // setting changed; the caller says only that it did.
-  useEffect(() => {
-    if (layoutRevisionRef.current === layoutRevision) {
-      return;
-    }
-    layoutRevisionRef.current = layoutRevision;
-    relayoutPendingRef.current = true;
-  }, [layoutRevision]);
 
   const requestSeek = (verseId, align = 'center') => {
     pendingSeekRef.current = { verseId, align };
@@ -275,6 +268,51 @@ export const useAkhandpattScroll = ({
     container.scrollTop = clamped;
     scrollTopFloatRef.current = clamped;
   };
+
+  // Put the content point the reader was on back on the centre line. Returns
+  // whether it could: the anchor's verse may have been pruned, or the deck may
+  // not be mounted yet.
+  const pinHeldAnchor = () => {
+    const container = containerRef.current;
+    // A deliberate scroll gesture owns scrollTop outright; don't add a second
+    // writer. It settles in a moment and the anchor is re-read after it.
+    if (!container || manualScrollRef.current || seekingRef.current) {
+      return false;
+    }
+    const target = resolveAnchorScrollTop(container, heldAnchorRef.current);
+    if (target === null) {
+      return false;
+    }
+    setScrollTop(target);
+    return true;
+  };
+
+  // A setting that reflows the deck (line spacing, a font size, a visibility
+  // toggle -- see `layout-revision.js`) changes how much content sits above the
+  // centre line without changing the container's size, so the viewport repair --
+  // which watches for size changes -- would not notice and the reader's place
+  // would slide away under them. The hook deliberately does not care *which*
+  // setting changed; the caller says only that it did.
+  //
+  // This has to be a layout effect. React has already written the new styles to
+  // the DOM by the time it runs, but the browser has not yet painted them, so
+  // re-pinning here corrects the position in the very frame that moved it --
+  // the reader sees no jump at all. Deferring to the scroll loop would show one
+  // frame of the wrong Gurbani, and worse: that frame would refresh the anchor
+  // from the already-drifted position, and the repair that followed would
+  // faithfully restore the drift.
+  //
+  // The repair window is still opened, because the reflow is rarely finished:
+  // web fonts and images settle over the following frames, and the loop keeps
+  // re-pinning until the height holds still.
+  useLayoutEffect(() => {
+    if (layoutRevisionRef.current === layoutRevision) {
+      return;
+    }
+    layoutRevisionRef.current = layoutRevision;
+    relayoutPendingRef.current = true;
+    pinHeldAnchor();
+  }, [layoutRevision]);
 
   const emitOverlay = (verseId) => {
     const verses = activeVerseRef.current;
@@ -1214,7 +1252,6 @@ export const useAkhandpattScroll = ({
     let lastScrollHeight = container.scrollHeight;
     let repairDeadline = 0;
     let repairStableFrames = 0;
-    let heldAnchor = null;
 
     const frame = (timestamp) => {
       rafId = requestAnimationFrame(frame);
@@ -1268,16 +1305,13 @@ export const useAkhandpattScroll = ({
       }
 
       if (repairDeadline) {
-        // A deliberate scroll gesture owns scrollTop outright; don't add a second
-        // writer. It settles in a moment and the anchor is re-read after it.
-        if (!manualScrollRef.current && !seekingRef.current) {
-          const target = heldAnchor && resolveAnchorScrollTop(container, heldAnchor);
-          if (target !== null && target !== undefined) {
-            setScrollTop(target);
-          }
-        }
-      } else {
-        heldAnchor = readScrollAnchor(container) || heldAnchor;
+        pinHeldAnchor();
+      } else if (!contentChanged) {
+        // Only re-read when the layout is quiet. A frame that lands mid-reflow
+        // would capture the drifted position the repair exists to undo, and
+        // since the repair resolves whatever it finds here, that drift would be
+        // restored rather than corrected -- losing the reader's place for good.
+        heldAnchorRef.current = readScrollAnchor(container) || heldAnchorRef.current;
       }
 
       // A follower's position is not its own to publish.
@@ -1285,8 +1319,8 @@ export const useAkhandpattScroll = ({
         return;
       }
       lastEmitAt = timestamp;
-      if (heldAnchor) {
-        ipcRenderer.send('akhandpatt-scroll-sync', JSON.stringify(heldAnchor));
+      if (heldAnchorRef.current) {
+        ipcRenderer.send('akhandpatt-scroll-sync', JSON.stringify(heldAnchorRef.current));
       }
     };
     rafId = requestAnimationFrame(frame);

@@ -12,7 +12,10 @@ import {
   REMOTE_SYNC_STALE_MS,
   VIEWPORT_REPAIR_MAX_MS,
   ANCHOR_SETTLE_MAX_MS,
+  LOAD_AHEAD_SCREENS,
+  PRUNE_SAFETY_SCREENS,
 } from '../../../www/main/viewer/akhandpatt/scroll-config';
+import { settings } from '../../../www/configs/user-settings.json';
 
 describe('speedToVersesPerSecond', () => {
   it('expresses speed in verses per second, not pixels or screens', () => {
@@ -27,11 +30,11 @@ describe('speedToVersesPerSecond', () => {
   });
 
   it('puts a recited Akhand Paatth pace in the upper half of the slider', () => {
-    // ~60,000 lines over 48 hours is roughly 0.35 verses/second. The range was
-    // deliberately halved so that reciting pace is a *fast* setting rather than a
-    // middling one: reading along with a scrolling page wants noticeably less
-    // than the reciter's own pace, so the low end -- where operators actually sit
-    // -- needs the resolution. Widening the range again would undo that.
+    // ~60,000 lines over 48 hours is roughly 0.35 verses/second. Reciting pace
+    // belongs at a *fast* setting rather than a middling one: reading along with
+    // a scrolling page wants noticeably less than the reciter's own pace, so the
+    // low end -- where operators actually sit -- is where the slider's resolution
+    // needs to go. Widening the range would spend it on speeds nobody uses.
     const recitationPace = 0.35;
     expect(speedToVersesPerSecond(MAX_SPEED)).toBeGreaterThan(recitationPace);
     const speedAtRecitationPace = Array.from(
@@ -139,5 +142,34 @@ describe('wheel glide velocity clamp', () => {
     // glide back into a step.
     expect(WHEEL_GLIDE_MIN_STEP_PX).toBeGreaterThan(0);
     expect(WHEEL_GLIDE_MAX_STEP_PX).toBeGreaterThan(WHEEL_GLIDE_MIN_STEP_PX * 2);
+  });
+});
+
+describe('load and prune thresholds', () => {
+  it('leaves a band where a Shabad is neither loaded nor pruned', () => {
+    // Without a gap, a Shabad shorter than the overlap -- two or three verses,
+    // which is common -- would sit far enough out to prune while still being
+    // close enough in to want loading, and would be fetched and dropped over and
+    // over. The separation is what rules that out, whichever of the two runs
+    // first, so it has to hold as arithmetic and not as a comment.
+    expect(PRUNE_SAFETY_SCREENS).toBeGreaterThan(LOAD_AHEAD_SCREENS);
+  });
+});
+
+describe('the persisted scroll speed', () => {
+  it('starts inside the range the control offers', () => {
+    // The schema seeds the store and the control clamps to `scroll-config`, so a
+    // default outside that range would silently snap on first use and the slider
+    // would not be where the settings file said.
+    const { initialValue } = settings['akhandpatt-scroll-speed'];
+    expect(initialValue).toBeGreaterThanOrEqual(MIN_SPEED);
+    expect(initialValue).toBeLessThanOrEqual(MAX_SPEED);
+  });
+
+  it('carries no display metadata, because nothing renders it', () => {
+    // The speed lives in the schema only so it persists; it is not listed in any
+    // settings category, so a `min`/`max`/`step` here would render nowhere while
+    // reading as the control's real bounds -- which are `MIN_SPEED`/`MAX_SPEED`.
+    expect(Object.keys(settings['akhandpatt-scroll-speed'])).toEqual(['initialValue']);
   });
 });

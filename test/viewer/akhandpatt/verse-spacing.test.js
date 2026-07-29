@@ -11,7 +11,10 @@ const SCSS_PATH = path.join(
   '../../../www/src/scss/viewer/verse-slide/_verse-slide.scss',
 );
 
+const DECK_PATH = path.join(__dirname, '../../../www/main/viewer/ShabadDeck/ShabadDeck.jsx');
+
 const source = fs.readFileSync(SCSS_PATH, 'utf8');
+const deckSource = fs.readFileSync(DECK_PATH, 'utf8');
 
 /** Strip `//` line comments so prose about pixels isn't mistaken for code. */
 const withoutComments = (text) => text.replace(/^\s*\/\/.*$/gm, '');
@@ -106,4 +109,16 @@ describe('Akhand Paatth verse spacing', () => {
       /var\(--akhandpatt-line-spacing[^)]*\)\s*\/\s*#\{\$akhandpatt-design-height\}/,
     );
   });
+
+  // The two spacings cross from JavaScript into CSS through custom properties,
+  // which is the one boundary neither language checks: renaming the property on
+  // either side leaves both files valid, and the deck silently falls back to the
+  // defaults. Asserting the exact names on both sides is what closes it.
+  it.each(['--akhandpatt-verse-spacing', '--akhandpatt-line-spacing'])(
+    'writes %s in the deck and reads it in the stylesheet',
+    (property) => {
+      expect(deckSource).toContain(`'${property}'`);
+      expect(source).toContain(`var(${property}`);
+    },
+  );
 });

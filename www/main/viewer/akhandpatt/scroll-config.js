@@ -21,9 +21,10 @@
  * translation visibility, window aspect), because each window converts the
  * shared rate through its own layout.
  *
- * (Those px boxes are themselves now `vh`-based -- see `_verse-slide.scss` -- but
- * the speed model deliberately does not depend on that: it stays correct however
- * the deck is styled.)
+ * The speed model does not depend on how the deck happens to be styled: it is
+ * defined in verses, and each window measures its own. That holds whether the
+ * per-verse boxes are expressed in pixels or, as they currently are, in `vh`
+ * (see `_verse-slide.scss`).
  */
 
 /** Lowest and highest values of the `akhandpatt-scroll-speed` user setting. */
@@ -41,14 +42,13 @@ export const SPEED_STEP = 5;
  * Verses/second scrolled at the slowest and fastest speeds -- 1.2 and 30 verses
  * per minute.
  *
- * These are half what the range originally spanned. The first mapping was
- * derived from the pace of a recited Akhand Paatth (the Granth's ~60,000 lines
- * over 48 hours is roughly 0.35 verses/second) and put that near the middle of
- * the range, but reading along with a scrolling page turned out to want a good
- * deal less than the reciter's own pace: the eye needs the line to sit still
- * long enough to be read, not merely to pass by. Halving keeps the full useful
- * span reachable while giving the low end -- where operators actually sit -- much
- * finer control. The recitation pace is still available, now around speed 70.
+ * The pace of a recited Akhand Paatth is around 0.35 verses/second (the Granth's
+ * ~60,000 lines over 48 hours), and the range deliberately places that high on
+ * the slider, near speed 70, rather than in the middle. Reading along with a
+ * scrolling page wants a good deal less than the reciter's own pace, because the
+ * eye needs a line to sit still long enough to be read and not merely to pass
+ * by. Operators therefore settle at the low end, and that is where the slider's
+ * resolution is spent. A wider range would spread it over speeds nobody uses.
  */
 const MIN_VERSES_PER_SECOND = 0.02;
 const MAX_VERSES_PER_SECOND = 0.5;
@@ -277,5 +277,15 @@ export const MIN_MOUNTED_SEGMENTS = 3;
  * Only prune an edge Shabad once it sits at least this many screenfuls beyond
  * the viewport (above it for a top prune, below it for a bottom prune), so the
  * removal is always safely off-screen.
+ *
+ * Deliberately greater than {@link LOAD_AHEAD_SCREENS}. If the two ranges met,
+ * a Shabad could be far enough out to prune while still being close enough in
+ * to want loading, and a short one -- two or three verses, well under a
+ * screenful -- would be fetched, pruned, and fetched again, indefinitely. The
+ * gap between the thresholds is the hysteresis band that makes that impossible
+ * by arithmetic rather than by which caller happens to run when.
+ *
+ * The cost of the wider margin is holding half a screenful more of DOM at each
+ * end than the removal strictly requires, which is far cheaper than the churn.
  */
-export const PRUNE_SAFETY_SCREENS = 1;
+export const PRUNE_SAFETY_SCREENS = 2;

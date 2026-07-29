@@ -5,6 +5,11 @@ const remote = require('@electron/remote');
 
 const MAX_AUTO_RETRIES = 3;
 const RETRY_DELAY_MS = 250;
+// Roll the crash log over at this size, keeping one previous generation, so an
+// Akhand Paatth left running for days cannot fill the user's disk with a fault
+// that recurs. Post-mortems want the most recent entries, so the newest
+// generation is the live file and the older one is what gets discarded.
+const MAX_CRASH_LOG_BYTES = 512 * 1024;
 
 /**
  * A render error anywhere in a renderer (the navigator or the viewer deck)
@@ -94,6 +99,9 @@ class ErrorBoundary extends React.Component {
       const entry = `\n[${new Date().toISOString()}] [${label}] ${
         error && error.stack ? error.stack : error
       }\nComponent stack:${componentStack}\n`;
+      if (fs.existsSync(logPath) && fs.statSync(logPath).size >= MAX_CRASH_LOG_BYTES) {
+        fs.renameSync(logPath, `${logPath}.1`);
+      }
       fs.appendFile(logPath, entry, () => {});
     } catch (e) {
       // Never let logging failures compound the original error.
