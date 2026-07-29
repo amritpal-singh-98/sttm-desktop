@@ -414,7 +414,10 @@ function createViewer(ipcData) {
 
       viewerWindow.webContents.send('wc-webview-enabled');
       global.webview = viewerWindow.webContents;
-      viewerWindow.webContents.send('update-settings');
+      // The new window starts from the built-in layout defaults and missed every
+      // change made before it existed, so ask the main window -- which holds the
+      // settings -- to replay them.
+      mainWindow.webContents.send('viewer-window-ready');
 
       if (typeof ipcData !== 'undefined') {
         viewerWindow.webContents.send(ipcData.send, ipcData.data);

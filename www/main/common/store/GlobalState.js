@@ -130,4 +130,31 @@ global.platform.ipc.on('userToken', (event, data) => {
   }
 });
 
+/**
+ * Replay the whole layout slice to a deck that has just become ready.
+ *
+ * Changes are pushed one at a time as they happen, so a deck created *after* an
+ * adjustment never saw it and renders at the built-in defaults -- the operator's
+ * pane and the sangat's screen laid out differently, which is exactly what
+ * `broadcastViewerSetting` exists to prevent. Decks are created on demand (the
+ * preview when the navigator mounts, the presentation window when the operator
+ * opens it), so replaying on arrival is what closes that window.
+ *
+ * Only layout is replayed. `quickToolsOpen` and `paddingToolsOpen` are the
+ * operator's own panel state, meaningful solely to the deck drawing those
+ * controls, and pushing them would open panels on the sangat's screen.
+ *
+ * Padding is per-edge, so it replays through the same `{ type, value }` payload
+ * `PaddingTools` sends.
+ */
+export const syncViewerSettings = () => {
+  const { containerPadding, verseSpacing, lineSpacing } = GlobalState.getState().viewerSettings;
+
+  Object.entries(containerPadding).forEach(([type, value]) => {
+    broadcastViewerSetting('setPadding', { type, value });
+  });
+  broadcastViewerSetting('setVerseSpacing', verseSpacing);
+  broadcastViewerSetting('setLineSpacing', lineSpacing);
+};
+
 export default GlobalState;

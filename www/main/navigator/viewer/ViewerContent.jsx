@@ -1,6 +1,8 @@
 import React, { useEffect, useRef } from 'react';
 import { ipcRenderer } from 'electron';
 
+import { syncViewerSettings } from '../../common/store/GlobalState';
+
 const ViewerContent = () => {
   const webviewRef = useRef(null);
 
@@ -8,7 +10,9 @@ const ViewerContent = () => {
     const handleDomReady = () => {
       ipcRenderer.send('enable-wc-webview', webviewRef.current.getWebContentsId());
       global.webview = webviewRef.current;
-      global.webview.send('update-settings');
+      // The deck starts from the built-in layout defaults, so bring it up to the
+      // settings already in force before the operator sees it.
+      syncViewerSettings();
     };
 
     const webviewElement = webviewRef.current;
