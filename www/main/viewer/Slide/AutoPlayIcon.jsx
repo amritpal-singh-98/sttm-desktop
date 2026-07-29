@@ -48,6 +48,50 @@ PauseIcon.propTypes = {
   size: PropTypes.number,
 };
 
+// The steppers draw their glyphs rather than setting them as text. A text `+`
+// or minus sign is placed by the font's own metrics -- the baseline sits above
+// the box centre, with the descent reserved below it -- so inside a small round
+// button the mark lands visibly low, by an amount that varies with whichever
+// font the platform resolves. Drawing them centres the mark on the button by
+// construction, makes the weight explicit rather than a property of the font,
+// and matches how the play and pause marks above are already done.
+const STEP_ICON_STROKE = 3.5;
+
+const PlusIcon = ({ size = 14 }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    stroke="currentColor"
+    strokeWidth={STEP_ICON_STROKE}
+    strokeLinecap="round"
+  >
+    <line x1="12" y1="5" x2="12" y2="19" />
+    <line x1="5" y1="12" x2="19" y2="12" />
+  </svg>
+);
+
+PlusIcon.propTypes = {
+  size: PropTypes.number,
+};
+
+const MinusIcon = ({ size = 14 }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    stroke="currentColor"
+    strokeWidth={STEP_ICON_STROKE}
+    strokeLinecap="round"
+  >
+    <line x1="5" y1="12" x2="19" y2="12" />
+  </svg>
+);
+
+MinusIcon.propTypes = {
+  size: PropTypes.number,
+};
+
 const AutoPlayIcon = ({ isSingleDisplay, minimizedBySingleDisplay }) => {
   const { autoplayToggle, akhandpattScrollSpeed } = useStoreState((state) => state.userSettings);
 
@@ -120,7 +164,7 @@ const AutoPlayIcon = ({ isSingleDisplay, minimizedBySingleDisplay }) => {
         disabled={clamped === localSpeed}
         onClick={() => handleSpeedChange(clamped)}
       >
-        {isDecrement ? '\u2212' : '+'}
+        {isDecrement ? <MinusIcon /> : <PlusIcon />}
       </button>
     );
   };
