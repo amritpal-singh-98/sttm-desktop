@@ -1,7 +1,7 @@
 import { useStoreState } from 'easy-peasy';
 
 import { shallowEqual } from '../../common/utils';
-import { CONTENT_SLOTS, fontSizeSetting } from '../akhandpatt/font-sizes';
+import { CONTENT_SLOTS, fontSizeSetting } from '../font-sizes';
 
 /**
  * The three content line sizes for whichever view is on screen, in slot order.

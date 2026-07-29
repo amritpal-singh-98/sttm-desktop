@@ -31,6 +31,19 @@ export const filterRequiredVerseItems = (verses) => {
     : [];
 };
 
+/**
+ * Builds the single line sent to the overlay and broadcast pipeline (OBS, the
+ * Sikh Sangat app), with translations and transliterations resolved.
+ *
+ * Called from two places that render Gurbani independently: `ShabadText` for the
+ * slide view, and `useAkhandpattScroll` for the Akhand Paatth deck. Both must
+ * produce an identical line for the same verse, so this stays a single function
+ * rather than one per view.
+ *
+ * @param {Array} verses The verses of the current Shabad
+ * @param {number} verseId The verse to build
+ * @returns {Object} The overlay line, or `{}` if the verse is not in `verses`
+ */
 export const filterOverlayVerseItems = (verses, verseId) => {
   if (verses) {
     const currentIndex = verses.findIndex((obj) => obj.ID === verseId);

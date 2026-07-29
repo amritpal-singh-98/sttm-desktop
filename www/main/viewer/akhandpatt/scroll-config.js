@@ -195,11 +195,25 @@ export const normalizeWheelDeltaY = (event, viewportHeight) => {
 export const SEEK_SETTLE_MS = 800;
 
 /**
- * Stop re-pinning the sought line once it sits within this many pixels of its
- * target for a couple of consecutive frames -- small enough to be visually
- * exact, large enough not to chase sub-pixel jitter forever.
+ * Dead band for the seek pin: drift smaller than this is left alone.
+ *
+ * The pin re-measures every frame for the whole `SEEK_SETTLE_MS` window and
+ * deliberately does not stop early (see above); this governs only whether a
+ * given frame's drift is worth correcting. A sub-pixel nudge cannot be seen and
+ * is another scroll write, so anything under a pixel counts as on target.
  */
 export const SEEK_SETTLE_TOLERANCE_PX = 1;
+
+/**
+ * Below this, a movement is not a movement.
+ *
+ * `scrollTop` is written as an integer, so a change of less than half a pixel
+ * rounds to nothing on screen. Both places that compare distances -- deciding
+ * whether a reflow grew the content above the anchor, and deciding whether a
+ * wheel glide has arrived -- use it to stop chasing a difference the reader
+ * could never see.
+ */
+export const SUB_PIXEL_EPSILON_PX = 0.5;
 
 /**
  * After a backward prepend (scroll-up loads the previous Shabad above the

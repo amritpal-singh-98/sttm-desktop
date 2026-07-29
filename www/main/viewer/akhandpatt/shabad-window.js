@@ -2,6 +2,10 @@
  * Pure, framework-free helpers that maintain the sliding window of Shabads
  * rendered during Akhand Paatth infinite scroll.
  *
+ * "Window" here means a range of the reading, not a browser or Electron window:
+ * the stretch of Shabads currently mounted, which advances as the reader does.
+ * `shabad-feed` supplies what goes in; this module decides what stays.
+ *
  * The window is modelled as an ordered list of `segments` (one per loaded
  * Shabad) alongside a flattened `verses` array (the exact list handed to the
  * renderer). Keeping the two in lock-step lets the scroller append the next
@@ -121,31 +125,55 @@ export const dropLastSegment = (shabadWindow) => {
 };
 
 /**
- * The id of the Shabad that should be loaded next (sequential in the Granth).
+ * The id of the Shabad at the window's tail.
+ *
+ * Continuation is not simply this + 1: ids are not contiguous, so finding the
+ * Shabad that actually follows is `shabad-feed.js`'s job.
  *
  * @param {ShabadWindow} shabadWindow
- * @returns {number|null} Next Shabad id, or `null` for an empty window
+ * @returns {number|null} Tail Shabad id, or `null` for an empty window
  */
-export const nextShabadId = (shabadWindow) => {
+export const lastShabadId = (shabadWindow) => {
   if (!shabadWindow.segments.length) {
     return null;
   }
-  return shabadWindow.segments[shabadWindow.segments.length - 1].shabadId + 1;
+  return shabadWindow.segments[shabadWindow.segments.length - 1].shabadId;
 };
 
 /**
- * The id of the Shabad above the window's top (sequential in the Granth).
- *
- * Returns `null` at the very start of the Granth (Shabad ids are 1-indexed) so
- * backward loading stops cleanly rather than requesting an invalid id.
+ * The id of the Shabad at the window's head.
  *
  * @param {ShabadWindow} shabadWindow
- * @returns {number|null} Previous Shabad id, or `null` at the start / for an empty window
+ * @returns {number|null} Head Shabad id, or `null` for an empty window
  */
-export const prevShabadId = (shabadWindow) => {
+export const firstShabadId = (shabadWindow) => {
   if (!shabadWindow.segments.length) {
     return null;
   }
-  const firstId = shabadWindow.segments[0].shabadId;
-  return firstId > 1 ? firstId - 1 : null;
+  return shabadWindow.segments[0].shabadId;
+};
+
+/**
+ * The id of the Shabad a given verse belongs to.
+ *
+ * Verses carry only display fields, so ownership is recovered from the segment
+ * counts -- which is the point of keeping `segments` and `verses` in lock-step.
+ *
+ * @param {ShabadWindow} shabadWindow
+ * @param {number} verseId
+ * @returns {number|null} Owning Shabad id, or `null` if the verse is not mounted
+ */
+export const shabadIdOfVerse = (shabadWindow, verseId) => {
+  const index = shabadWindow.verses.findIndex((verse) => verse.ID === verseId);
+  if (index === -1) {
+    return null;
+  }
+  let firstIndexOfSegment = 0;
+  for (let i = 0; i < shabadWindow.segments.length; i += 1) {
+    firstIndexOfSegment += shabadWindow.segments[i].count;
+    if (index < firstIndexOfSegment) {
+      return shabadWindow.segments[i].shabadId;
+    }
+  }
+  return null;
 };

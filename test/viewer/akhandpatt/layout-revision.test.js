@@ -4,8 +4,12 @@
  * The Akhand Paatth deck holds the reader's place across a reflow by being told
  * that one happened. If a setting that changes a verse's height is missing from
  * that list, nothing breaks loudly -- the deck slides the reader's place
- * away when they adjust it, a defect that is easy to miss. So the list is
- * checked here against the settings the Slide subtree actually reads.
+ * away when they adjust it, a defect that is easy to miss.
+ *
+ * So every setting the Slide subtree reads is partitioned here: it is either
+ * height-affecting, and named in the module's list, or height-neutral, and named
+ * in the allow-list below. A new setting that nobody has classified fails the
+ * build, which is the only way this list stays true as the subtree grows.
  */
 const fs = require('fs');
 const path = require('path');
@@ -23,7 +27,53 @@ const VIEWER_DIR = path.join(__dirname, '..', '..', '..', 'www', 'main', 'viewer
 const EXTRA_SOURCES = [
   path.join(VIEWER_DIR, 'hooks', 'bakePanktee.js'),
   path.join(VIEWER_DIR, 'hooks', 'useContentFontSizes.js'),
-  path.join(VIEWER_DIR, 'akhandpatt', 'font-sizes.js'),
+  path.join(VIEWER_DIR, 'font-sizes.js'),
+];
+
+/**
+ * Settings the Slide subtree reads that cannot change a verse's height.
+ *
+ * Kept in the test rather than the module because nothing in the app needs to
+ * know them -- their only purpose is to make the partition below total, so that
+ * "not in `LAYOUT_AFFECTING_SETTINGS`" is a decision someone made rather than
+ * something nobody got round to.
+ */
+const HEIGHT_NEUTRAL_SETTINGS = [
+  // Which text is shown in a slot, not whether the slot is shown. A slot's
+  // height comes from its visibility flag and its font size, both of which are
+  // classified as height-affecting.
+  'content1',
+  'content2',
+  'content3',
+  'announcements',
+  // Colour and decoration only.
+  'theme',
+  'themeBg',
+  // Vishraams and Larivaar assist are rendered by adding a class to a word
+  // (`bakePanktee`'s `getVishraamStyle`), never by inserting glyphs or spacing,
+  // so they recolour a verse without resizing it. `larivaar` itself does change
+  // the height -- it removes the spaces and so changes where lines wrap -- and
+  // is classified as height-affecting.
+  'vishraamType',
+  'vishraamOption',
+  'vishraamSource',
+  'vishraams',
+  'displayVishraams',
+  'larivaarAssist',
+  'larivaarAssistType',
+  // Alignment moves a line across the page, not down it.
+  'leftAlign',
+  'centerAlign',
+  'displayOptions',
+  'autoslide',
+  'slideTransitions',
+  'akhandpatt',
+  'autoplayToggle',
+  'akhandpattScrollSpeed',
+  'gurbaniFont',
+  'baniLength',
+  'mangalPosition',
+  'liveFeed',
 ];
 
 const readSlideSubtree = () => {
@@ -82,7 +132,7 @@ describe('LAYOUT_AFFECTING_VIEWER_SETTINGS', () => {
   // lists are really one contract split across a store boundary. If a third axis
   // is ever added to the control it has to reach the anchor repair too.
   it('covers every spacing axis the control offers', () => {
-    const control = fs.readFileSync(path.join(VIEWER_DIR, 'Slide', 'LineSpacingTools.jsx'), 'utf8');
+    const control = fs.readFileSync(path.join(VIEWER_DIR, 'Slide', 'SpacingTools.jsx'), 'utf8');
     const offered = new Set(
       (control.match(/stateName: '(\w+)'/g) || []).map((m) => m.split("'")[1]),
     );
@@ -105,7 +155,7 @@ describe('LAYOUT_AFFECTING_SETTINGS', () => {
     const readSizes = new Set();
     readSlideSubtree().forEach(({ source }) => {
       const matches =
-        source.match(/\b(?:akhandpatt)?(?:[Gg]urbani|[Cc]ontent[123])FontSize\b/g) || [];
+        source.match(/\b(?:akhandpatt)?(?:[Gg]urbani|[Cc]ontent\d+)FontSize\b/g) || [];
       matches.forEach((name) => readSizes.add(name));
     });
 
@@ -118,7 +168,7 @@ describe('LAYOUT_AFFECTING_SETTINGS', () => {
   it('lists every content-visibility flag the Slide subtree renders with', () => {
     const readFlags = new Set();
     readSlideSubtree().forEach(({ source }) => {
-      const matches = source.match(/\bcontent[123]Visibility\b/g) || [];
+      const matches = source.match(/\bcontent\d+Visibility\b/g) || [];
       matches.forEach((name) => readFlags.add(name));
     });
 
@@ -126,5 +176,23 @@ describe('LAYOUT_AFFECTING_SETTINGS', () => {
     readFlags.forEach((name) => {
       expect(LAYOUT_AFFECTING_SETTINGS).toContain(name);
     });
+  });
+
+  it('classifies every setting the Slide subtree reads', () => {
+    // The two tests above pin the settings we already know matter. This one
+    // catches the setting nobody thought about: anything the subtree reads off
+    // `userSettings` has to be a deliberate member of one list or the other.
+    const read = new Set();
+    readSlideSubtree().forEach(({ source }) => {
+      const matches = source.match(/\buserSettings\.(\w+)/g) || [];
+      matches.forEach((match) => read.add(match.split('.')[1]));
+    });
+
+    expect(read.size).toBeGreaterThan(0);
+    const unclassified = [...read].filter(
+      (name) =>
+        !LAYOUT_AFFECTING_SETTINGS.includes(name) && !HEIGHT_NEUTRAL_SETTINGS.includes(name),
+    );
+    expect(unclassified).toEqual([]);
   });
 });

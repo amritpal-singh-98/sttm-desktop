@@ -23,6 +23,10 @@ import { useStoreActions, useStoreState } from 'easy-peasy';
  * a full-height panel would strand two spacing controls at its extreme ends.
  * See `_verse-slide.scss`.
  *
+ * Shares `paddingToolsOpen` with Padding Tools deliberately: `ShabadDeck` renders
+ * exactly one of the two, so the flag means "the second tool panel is open" and
+ * the reader's preference carries across a mode switch.
+ *
  * Values are in reference-design pixels, on the same 0-48 scale and in the same
  * steps of 4 as Padding Tools, so the numbers carry over from a reader's
  * existing feel for the padding controls. `_verse-slide.scss` converts them to
@@ -37,7 +41,7 @@ const SPACING_AXES = [
   { title: 'Between Lines', stateName: 'lineSpacing', actionName: 'setLineSpacing' },
 ];
 
-const LineSpacingTools = () => {
+const SpacingTools = () => {
   const viewerSettings = useStoreState((state) => state.viewerSettings);
   const { setPaddingToolsOpen } = useStoreActions((state) => state.viewerSettings);
   const { paddingToolsOpen } = viewerSettings;
@@ -95,4 +99,4 @@ const LineSpacingTools = () => {
   );
 };
 
-export default LineSpacingTools;
+export default SpacingTools;

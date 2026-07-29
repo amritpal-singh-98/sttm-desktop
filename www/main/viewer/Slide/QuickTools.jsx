@@ -3,7 +3,7 @@ import PropTypes from 'prop-types';
 import { useStoreActions, useStoreState } from 'easy-peasy';
 
 import { convertToCamelCase } from '../../common/utils';
-import { fontSizeSetting } from '../akhandpatt/font-sizes';
+import { fontSizeSetting } from '../font-sizes';
 
 const remote = require('@electron/remote');
 

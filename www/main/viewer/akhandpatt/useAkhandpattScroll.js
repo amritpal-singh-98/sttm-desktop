@@ -8,9 +8,10 @@ import {
   prependShabad,
   dropFirstSegment,
   dropLastSegment,
-  nextShabadId,
-  prevShabadId,
-} from './akhandpatt-window';
+  lastShabadId,
+  firstShabadId,
+  shabadIdOfVerse,
+} from './shabad-window';
 import {
   speedToVersesPerSecond,
   CENTER_SAMPLE_INTERVAL,
@@ -22,6 +23,7 @@ import {
   normalizeWheelDeltaY,
   SEEK_SETTLE_MS,
   SEEK_SETTLE_TOLERANCE_PX,
+  SUB_PIXEL_EPSILON_PX,
   ANCHOR_SETTLE_STABLE_FRAMES,
   ANCHOR_SETTLE_MIN_MS,
   ANCHOR_SETTLE_MAX_MS,
@@ -32,38 +34,15 @@ import {
   REMOTE_SYNC_STALE_MS,
   VIEWPORT_REPAIR_MAX_MS,
 } from './scroll-config';
-import { readScrollAnchor, resolveAnchorScrollTop } from './scroll-sync';
+import { readScrollAnchor, resolveAnchorScrollTop } from './scroll-anchor';
 import { traceScroll } from './scroll-debug';
-
-const banidb = require('../../banidb');
-
-// The only verse fields the deck (the `Slide` subtree) and the overlay
-// (`filterOverlayVerseItems` + the downstream OBS / broadcast pipeline) ever
-// read. Everything here is a scalar string, so copying them severs the Realm
-// binding completely -- see below -- without pulling in any linked objects.
-const VERSE_DISPLAY_FIELDS = ['ID', 'Gurmukhi', 'English', 'Translations', 'Visraam'];
-
-// Detach verses from Realm the instant they load. The deck and the overlay hold
-// them in React state across many later store actions; if the Realm instance
-// that produced them is reclaimed (Akhand Paatth's continuous JIT loading opens
-// a fresh one per Shabad) the proxies revoke and the next access throws.
-//
-// An explicit shallow pick -- rather than `toJSON()` -- is essential for
-// performance: a Verse links to its `Shabads`, and each Shabad links back to
-// all of its `Verses`, so `toJSON()` serialises that whole graph for every row,
-// i.e. O(n^2) in the Shabad's length. On a long Shabad (e.g. 399 verses) that
-// blocked the renderer for ~10s (white screen on load; frozen scroll controls
-// mid-scroll). Copying the handful of scalar fields the UI actually consumes is
-// O(n) and yields the exact plain shape those consumers already expect.
-const materializeVerse = (row) => {
-  const verse = {};
-  VERSE_DISPLAY_FIELDS.forEach((field) => {
-    verse[field] = row[field];
-  });
-  return verse;
-};
-
-const materializeVerses = (rows) => Array.from(rows || []).map(materializeVerse);
+import { readShabad, readNextShabad, readPrevShabad } from './shabad-feed';
+import {
+  rememberReadingPosition,
+  recallReadingPosition,
+  forgetReadingPosition,
+} from './reading-position';
+import { mountedVerses, enclosingVerse, verseIdOf } from './verse-elements';
 
 /**
  * Average rendered height, in this container's pixels, of the verses currently
@@ -80,7 +59,7 @@ const materializeVerses = (rows) => Array.from(rows || []).map(materializeVerse)
  * @returns {number|null} Average verse height in px, or null if not measurable
  */
 const measureAverageVerseHeight = (container) => {
-  const verses = container.querySelectorAll('[data-verseid]');
+  const verses = mountedVerses(container);
   if (!verses.length) {
     return null;
   }
@@ -325,11 +304,11 @@ export const useAkhandpattScroll = ({
     }
     const rect = container.getBoundingClientRect();
     const el = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
-    const verseEl = el && el.closest('[data-verseid]');
+    const verseEl = enclosingVerse(el);
     if (!verseEl) {
       return null;
     }
-    const verseId = Number(verseEl.dataset.verseid);
+    const verseId = verseIdOf(verseEl);
     return Number.isNaN(verseId) ? null : verseId;
   };
 
@@ -343,6 +322,17 @@ export const useAkhandpattScroll = ({
     }
     lastCenterIdRef.current = verseId;
     emitOverlay(verseId);
+
+    // Note the place, so a render fault that unmounts this deck can resume here
+    // rather than restarting the reading. Only meaningful while we own the
+    // window; the deck drives itself for finite content.
+    const model = modelRef.current;
+    if (model && windowSeedRef.current !== null) {
+      const shabadId = shabadIdOfVerse(model, verseId);
+      if (shabadId !== null) {
+        rememberReadingPosition(windowSeedRef.current, shabadId, verseId);
+      }
+    }
   };
 
   // Cancel any in-flight post-seek settle and release the hold on the autoscroll
@@ -498,7 +488,7 @@ export const useAkhandpattScroll = ({
       const offsetNow = verseOffsetInContent(verseId);
       if (offsetNow !== null) {
         const growth = offsetNow - lastOffset;
-        if (Math.abs(growth) > 0.5) {
+        if (Math.abs(growth) > SUB_PIXEL_EPSILON_PX) {
           setScrollTop(containerRef.current.scrollTop + growth);
           if (wheelTargetRef.current !== null) {
             wheelTargetRef.current += growth;
@@ -547,35 +537,40 @@ export const useAkhandpattScroll = ({
     if (remaining > container.clientHeight * LOAD_AHEAD_SCREENS) {
       return;
     }
-    const nextId = nextShabadId(model);
-    if (nextId === null) {
+    const tailId = lastShabadId(model);
+    if (tailId === null) {
       return;
     }
     loadingRef.current = true;
-    banidb
-      .loadShabadSafe(nextId)
-      .then((rows) => {
-        const verses = materializeVerses(rows);
+    readNextShabad(tailId)
+      .then((next) => {
         // Discard a stale load: if the window was reseeded while the DB read was
         // in flight the tail id will have changed. A top-prune leaves the tail
         // untouched, so this still allows a concurrent prune.
-        if (nextShabadId(modelRef.current) !== nextId) {
+        if (lastShabadId(modelRef.current) !== tailId) {
           return;
         }
-        if (!verses.length) {
+        // Null means the source really has ended -- the feed has already
+        // stepped over any gap in the id space.
+        if (!next) {
           endedRef.current = true;
           return;
         }
-        modelRef.current = appendShabad(modelRef.current, nextId, verses);
+        modelRef.current = appendShabad(modelRef.current, next.shabadId, next.verses);
         // Growth is at the bottom, so existing content -- and scrollTop -- is undisturbed.
         setActiveVerse(modelRef.current.verses);
         traceScroll('append', {
-          nextId,
-          count: verses.length,
+          nextId: next.shabadId,
+          count: next.verses.length,
           segments: modelRef.current.segments.length,
           scrollTop: Math.round(container.scrollTop),
           scrollHeight: container.scrollHeight,
         });
+      })
+      .catch((error) => {
+        // A failed read must not latch `endedRef`: the source has not ended, so
+        // leaving the flag clear lets the next sample retry.
+        traceScroll('appendFailed', { tailId, message: error && error.message });
       })
       .finally(() => {
         loadingRef.current = false;
@@ -603,23 +598,21 @@ export const useAkhandpattScroll = ({
     if (container.scrollTop > container.clientHeight * LOAD_AHEAD_SCREENS) {
       return;
     }
-    const prevId = prevShabadId(model);
-    if (prevId === null) {
-      atStartRef.current = true;
+    const headId = firstShabadId(model);
+    if (headId === null) {
       return;
     }
     loadingPrevRef.current = true;
-    banidb
-      .loadShabadSafe(prevId)
-      .then((rows) => {
-        const verses = materializeVerses(rows);
+    readPrevShabad(headId)
+      .then((prev) => {
         // Discard a stale load if the window head changed while the read was in
         // flight (a reseed, or a concurrent prepend). A bottom prune leaves the
         // head untouched, so this still allows a concurrent bottom prune.
-        if (prevShabadId(modelRef.current) !== prevId) {
+        if (firstShabadId(modelRef.current) !== headId) {
           return;
         }
-        if (!verses.length) {
+        // Null means the start of the source, gaps already stepped over.
+        if (!prev) {
           atStartRef.current = true;
           return;
         }
@@ -652,14 +645,19 @@ export const useAkhandpattScroll = ({
         // Tied to capturing the anchor so the layout effect (gated on the same
         // anchor) is guaranteed to clear it -- no path can wedge it stuck true.
         prependCompPendingRef.current = true;
-        modelRef.current = prependShabad(modelRef.current, prevId, verses);
+        modelRef.current = prependShabad(modelRef.current, prev.shabadId, prev.verses);
         setActiveVerse(modelRef.current.verses);
         traceScroll('prepend', {
-          prevId,
-          count: verses.length,
+          prevId: prev.shabadId,
+          count: prev.verses.length,
           segments: modelRef.current.segments.length,
           scrollTop: Math.round(container.scrollTop),
         });
+      })
+      .catch((error) => {
+        // As with the forward feed, a failed read leaves `atStartRef` clear so
+        // the next wheel-up can retry rather than the top being sealed off.
+        traceScroll('prependFailed', { headId, message: error && error.message });
       })
       .finally(() => {
         loadingPrevRef.current = false;
@@ -792,20 +790,29 @@ export const useAkhandpattScroll = ({
         }, SEED_RETRY_DELAY_MS);
       };
 
-      banidb
-        .loadShabadSafe(seedShabadId)
-        .then((rows) => {
+      // Resume where this reading left off if the deck is remounting (see
+      // `reading-position`); otherwise open the Shabad the reader selected.
+      const resume = recallReadingPosition(seedShabadId);
+      if (!resume) {
+        // A different selection, so the previous reading's place is stale. At
+        // most one reading is ever remembered, and it is the one on screen.
+        forgetReadingPosition();
+      }
+      const loadShabadId = resume ? resume.shabadId : seedShabadId;
+
+      readShabad(loadShabadId)
+        .then((seed) => {
           // Discard a superseded seed if a newer selection landed mid-read.
           if (windowSeedRef.current !== seedShabadId) {
             return;
           }
-          const verses = materializeVerses(rows);
-          if (!verses.length) {
+          if (!seed) {
             scheduleReseed();
             return;
           }
+          const { verses } = seed;
           seedAttemptRef.current = { id: seedShabadId, attempts: 0 };
-          modelRef.current = createWindow(seedShabadId, verses);
+          modelRef.current = createWindow(loadShabadId, verses);
           setActiveVerse(verses);
           setIsSeeding(false);
           // Align to the line the reader actually chose. A search result or a
@@ -814,18 +821,23 @@ export const useAkhandpattScroll = ({
           // the chosen line *is* the first verse -- or nothing specific was
           // selected -- top-align instead, so a fresh Shabad opened from its start
           // rests cleanly at the top rather than mid-screen with a blank gap.
-          const chosenId = activeVerseIdRef.current;
-          const chosenIsInShabad = chosenId && verses.some((verse) => verse.ID === chosenId);
-          if (chosenIsInShabad && chosenId !== verses[0].ID) {
+          // A resumed reading always centres: its line was mid-screen when the
+          // fault hit, and putting it back there is the whole point.
+          const chosenId = resume ? resume.verseId : activeVerseIdRef.current;
+          const chosenIsMounted = chosenId && verses.some((verse) => verse.ID === chosenId);
+          const centreOnChosen = chosenIsMounted && (resume || chosenId !== verses[0].ID);
+          if (centreOnChosen) {
             requestSeek(chosenId, 'center');
           } else {
             requestSeek(verses[0].ID, 'top');
           }
           traceScroll('seed', {
             seedShabadId,
+            loadShabadId,
+            resumed: Boolean(resume),
             count: verses.length,
             chosenId: chosenId || null,
-            aligned: chosenIsInShabad && chosenId !== verses[0].ID ? 'center' : 'top',
+            aligned: centreOnChosen ? 'center' : 'top',
           });
         })
         .catch(() => {
@@ -842,6 +854,7 @@ export const useAkhandpattScroll = ({
       modelRef.current = null;
       windowSeedRef.current = null;
       lastCenterIdRef.current = null;
+      forgetReadingPosition();
       setIsSeeding(false);
       requestSeek(activeVerseId, 'center');
     }
@@ -1080,6 +1093,16 @@ export const useAkhandpattScroll = ({
 
   // Holding the centre line: across viewport changes here, and across windows.
   //
+  // These are one loop rather than two because they are one value. `heldAnchor`
+  // is both the content point pinned through a reflow and the content point
+  // broadcast to the projection, and it must be: during a repair the anchor is
+  // deliberately *not* re-read, so a separate mirror reading its own anchor would
+  // publish the mid-reflow position -- the very drift the repair exists to
+  // suppress -- and the projection would jump exactly when the preview did not.
+  // Splitting the concerns would mean two animation frame loops that have to
+  // agree on when one of them is holding, which is the coupling again with more
+  // moving parts.
+  //
   // Both windows mount this hook and run the same loop, so during autoplay they
   // already advance through the same Gurbani at the same rate -- speed is
   // expressed in verses/second precisely so that holds across their very
@@ -1140,15 +1163,14 @@ export const useAkhandpattScroll = ({
       if (!infiniteRef.current) {
         return;
       }
-      const verses = container.querySelectorAll('[data-verseid]');
+      const verses = mountedVerses(container);
       if (!verses.length) {
         return;
       }
-      const behind =
-        target === null ? anchor.verseId < Number(verses[0].dataset.verseid) : target < 0;
+      const behind = target === null ? anchor.verseId < verseIdOf(verses[0]) : target < 0;
       const ahead =
         target === null
-          ? anchor.verseId > Number(verses[verses.length - 1].dataset.verseid)
+          ? anchor.verseId > verseIdOf(verses[verses.length - 1])
           : target > container.scrollHeight - container.clientHeight;
       if (behind) {
         // Same direction-aware policy as the manual glide: grow the edge being
@@ -1294,7 +1316,7 @@ export const useAkhandpattScroll = ({
       const { current } = scrollTopFloatRef;
       const diff = wheelTargetRef.current - current;
       const absDiff = Math.abs(diff);
-      if (absDiff < 0.5) {
+      if (absDiff < SUB_PIXEL_EPSILON_PX) {
         setScrollTop(wheelTargetRef.current);
         wheelTargetRef.current = null;
         wheelRafRef.current = null;
@@ -1402,5 +1424,3 @@ export const useAkhandpattScroll = ({
 
   return { isSeeding };
 };
-
-export default useAkhandpattScroll;

@@ -11,9 +11,18 @@ const RETRY_DELAY_MS = 250;
  * otherwise unmounts the whole React tree, leaving a blank white window -- an
  * especially bad failure mode mid-programme. This boundary contains the blast
  * radius, records the full error + component stack for post-mortem, and -- since
- * many faults here are transient (e.g. a Realm row revoked by Akhand Paatth's
- * just-in-time loading, replaced moments later by fresh data) -- retries a few
- * times before settling on an unobtrusive fallback.
+ * such faults are often transient -- retries a few times before settling on an
+ * unobtrusive fallback.
+ *
+ * Every fault captured so far has come from the navigator reading the store
+ * mid-update, where a stale Immer draft can be revoked under a concurrent
+ * re-render (see the note in `GlobalState`); the next render sees fresh state
+ * and succeeds. The retry is not specific to that cause, though, and makes no
+ * assumption about it.
+ *
+ * A caught error unmounts the subtree, so the deck loses its scroll state and
+ * remounts fresh. `akhandpatt/reading-position` is what lets an Akhand Paatth
+ * resume in place rather than restart from the operator's last selection.
  *
  * The crash log is written to `sttm-crash.log` under the app's userData dir so
  * issues that only reproduce on a user's machine can still be diagnosed.

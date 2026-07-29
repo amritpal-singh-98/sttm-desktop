@@ -1,7 +1,7 @@
 import React from 'react';
 import { useStoreState } from 'easy-peasy';
 
-import { fontSizeSetting } from '../../viewer/akhandpatt/font-sizes';
+import { fontSizeSetting } from '../../viewer/font-sizes';
 import useContentFontSizes from '../../viewer/hooks/useContentFontSizes';
 
 const themes = require('../../../configs/themes.json');

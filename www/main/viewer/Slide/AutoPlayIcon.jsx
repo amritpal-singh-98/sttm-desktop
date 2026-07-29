@@ -5,6 +5,16 @@ import { useStoreState } from 'easy-peasy';
 import { useKeys } from '../../common/hooks';
 import { MIN_SPEED, MAX_SPEED, SPEED_STEP } from '../akhandpatt/scroll-config';
 
+/**
+ * The Akhand Paatth scroll control: play/pause, a speed slider and two steppers.
+ *
+ * It keeps the `AutoPlayIcon` name, and the `autoplay-*` class names below, from
+ * when it was a bare play button. Those names are shared with the
+ * `autoplayToggle` user setting it reads and writes, so renaming the file alone
+ * would separate it from the setting it is named after -- and renaming the
+ * setting would migrate persisted user data for a cosmetic gain.
+ */
+
 const SIZE = 40;
 const STROKE = 4;
 const RADIUS = (SIZE - STROKE) / 2;

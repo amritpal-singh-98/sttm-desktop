@@ -185,6 +185,8 @@ const Slide = React.memo(({ verseObj, nextLineObj, isMiscSlide, updateVerseRef }
         ref={(el) => {
           updateVerseRef(verseObj.ID, el);
         }}
+        // Read back by the Akhand Paatth scroll engine; see
+        // `viewer/akhandpatt/verse-elements` for what depends on it.
         data-verseid={verseObj.ID}
       >
         <CSSTransition

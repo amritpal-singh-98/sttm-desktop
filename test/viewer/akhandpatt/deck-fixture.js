@@ -1,7 +1,7 @@
 /**
  * A stand-in for a rendered Akhand Paatth deck.
  *
- * `scroll-sync` reads layout -- `offsetTop`, `offsetHeight`, `getBoundingClientRect`
+ * `scroll-anchor` reads layout -- `offsetTop`, `offsetHeight`, `getBoundingClientRect`
  * -- which jsdom does not implement (it reports zero for all of them), so a jsdom
  * document would make these tests vacuously pass. This fake models the geometry
  * explicitly instead, which is both truthful and lets a test state the layout it
@@ -25,7 +25,7 @@ const CONTAINER_VIEWPORT_TOP = 64;
  * @param {number} [options.scrollTop]
  * @param {number} [options.offsetOrigin] Skew between offset space and content space
  * @param {number} [options.padTop] Centring padding above the first verse
- * @returns {object} An object satisfying the subset of the DOM `scroll-sync` uses
+ * @returns {object} An object satisfying the subset of the DOM `scroll-anchor` uses
  */
 const createDeck = ({
   verseIds,

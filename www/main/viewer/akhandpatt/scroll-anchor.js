@@ -1,13 +1,11 @@
 /**
- * Scroll-position sync between the operator's in-app preview and the external
- * display.
+ * The content anchor: a place in the Gurbani rather than a place on the screen.
  *
- * Both windows mount the same deck and run the same scroll loop, but they lay
- * the Gurbani out at different sizes, so a pixel offset means nothing to the
- * other window. What both agree on is the *content*: which verse the centre line
- * sits on, and how far through that verse it is. That pair -- `{ verseId,
- * fraction }` -- is this module's anchor, and it is the only thing worth sending
- * across.
+ * The operator's in-app preview and the external display mount the same deck and
+ * run the same scroll loop, but lay the Gurbani out at different sizes, so a
+ * pixel offset means nothing to the other window. What both agree on is the
+ * *content*: which verse the centre line sits on, and how far through that verse
+ * it is. That pair -- `{ verseId, fraction }` -- is the anchor.
  *
  * The two functions are exact inverses within a window: `readScrollAnchor`
  * turns a scroll position into an anchor, `resolveAnchorScrollTop` turns an
@@ -15,7 +13,13 @@
  * preview reads its anchor, the external display resolves it, and both show the
  * same line -- regardless of viewport size, font size, or which verses each
  * window happens to have loaded.
+ *
+ * Sending the anchor between windows is the hook's job; this module only
+ * converts. The same conversion also holds the reader's place through a reflow,
+ * where nothing is sent anywhere.
  */
+
+import { mountedVerses, verseElement, verseIdOf } from './verse-elements';
 
 // Verse offsets are read via `offsetTop`, which is measured from the nearest
 // positioned ancestor rather than the scroll container. That introduces a
@@ -37,7 +41,7 @@ const offsetToContentDelta = (container, probe) =>
  *   deck has no verses mounted yet
  */
 export const readScrollAnchor = (container) => {
-  const verses = container.querySelectorAll('[data-verseid]');
+  const verses = mountedVerses(container);
   if (!verses.length) {
     return null;
   }
@@ -58,7 +62,7 @@ export const readScrollAnchor = (container) => {
   }
 
   const verse = verses[low];
-  const verseId = Number(verse.dataset.verseid);
+  const verseId = verseIdOf(verse);
   if (Number.isNaN(verseId)) {
     return null;
   }
@@ -81,7 +85,7 @@ export const resolveAnchorScrollTop = (container, anchor) => {
   if (!anchor) {
     return null;
   }
-  const verse = container.querySelector(`[data-verseid="${anchor.verseId}"]`);
+  const verse = verseElement(container, anchor.verseId);
   if (!verse) {
     return null;
   }

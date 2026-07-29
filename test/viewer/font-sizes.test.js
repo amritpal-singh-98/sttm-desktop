@@ -6,12 +6,9 @@
  * simply stop working in one of the two views. Every name is derived from the
  * schema here so a typo fails the build instead.
  */
-const convertToCamelCase = require('../../../www/main/common/utils/convert-to-camel-case').default;
-const {
-  CONTENT_SLOTS,
-  fontSizeSetting,
-} = require('../../../www/main/viewer/akhandpatt/font-sizes');
-const { settings } = require('../../../www/configs/user-settings.json');
+const convertToCamelCase = require('../../www/main/common/utils/convert-to-camel-case').default;
+const { CONTENT_SLOTS, fontSizeSetting } = require('../../www/main/viewer/font-sizes');
+const { settings } = require('../../www/configs/user-settings.json');
 
 const schemaFields = Object.fromEntries(
   Object.keys(settings).map((key) => [

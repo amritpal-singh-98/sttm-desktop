@@ -2,7 +2,7 @@ import React from 'react';
 import { useStoreState } from 'easy-peasy';
 
 import { shallowEqual } from '../../common/utils';
-import { fontSizeSetting } from '../akhandpatt/font-sizes';
+import { fontSizeSetting } from '../font-sizes';
 
 const bakePanktee = () => {
   // Scoped and compared shallowly for the same reason as in `Slide`: Akhand

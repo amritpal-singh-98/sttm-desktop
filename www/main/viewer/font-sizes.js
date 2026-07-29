@@ -62,5 +62,3 @@ const AKHANDPATT_VIEW = {
  */
 export const fontSizeSetting = (slot, akhandpatt) =>
   (akhandpatt && AKHANDPATT_VIEW[slot]) || SLIDE_VIEW[slot] || null;
-
-export default fontSizeSetting;

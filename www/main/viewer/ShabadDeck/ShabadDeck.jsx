@@ -7,7 +7,7 @@ import QuickTools from '../Slide/QuickTools';
 import { loadShabadVerse, loadBaniVerse, loadBani, loadCeremony } from '../../navigator/utils';
 import ViewerIcon from '../icons/ViewerIcon';
 import PaddingTools from '../Slide/PaddingTools';
-import LineSpacingTools from '../Slide/LineSpacingTools';
+import SpacingTools from '../Slide/SpacingTools';
 import AutoPlayIcon from '../Slide/AutoPlayIcon';
 import { useAkhandpattScroll } from '../akhandpatt/useAkhandpattScroll';
 import { buildLayoutRevision } from '../akhandpatt/layout-revision';
@@ -371,7 +371,7 @@ function ShabadDeck() {
           />
         )}
         {!minimizedBySingleDisplay &&
-          (akhandpatt ? <LineSpacingTools /> : <PaddingTools isMiscSlide={isMiscSlide} />)}
+          (akhandpatt ? <SpacingTools /> : <PaddingTools isMiscSlide={isMiscSlide} />)}
         <div
           id="viewer-container-slide-wrapper"
           style={{

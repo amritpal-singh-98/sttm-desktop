@@ -4,17 +4,38 @@ Continuous "teleprompter" scrolling for Akhand Paatth view: the Gurbani flows
 smoothly past a centre line and runs on into the next Shabad indefinitely,
 instead of the reader clicking from slide to slide.
 
-Everything here is reached only from `ShabadDeck` when the `akhandpatt` user
-setting is on. Slide (non-Akhand-Paatth) view does not import any of it.
+Reached only from `ShabadDeck` when the `akhandpatt` user setting is on. The one
+exception is `scroll-config.js`, whose speed range the scroll control reads so
+that its slider and the scroll loop cannot disagree about the bounds.
+
+## Vocabulary
+
+The words below are used throughout this folder and are load-bearing -- several
+of the design decisions only make sense once the distinctions are clear.
+
+| Term | Meaning |
+| --- | --- |
+| Gurbani | The scripture itself; the text being displayed. |
+| Shabad | One composition. The unit the database indexes and this feature loads and drops. Lengths vary enormously, from two verses to several hundred. |
+| Verse | One line of a Shabad, and the unit everything here measures: a `verseId` identifies it, `data-verseid` marks its element, and the scroll anchor is expressed against it. |
+| SGGS | Sri Guru Granth Sahib, the scripture read continuously during an Akhand Paatth. Its Shabads run `1..5540` and are the only ones this feature scrolls on into. |
+| Bani | A named, finite selection -- Japji Sahib, Rehras Sahib, a ceremony. Also loaded into the deck, but it *ends*: there is no "next", so infinite scrolling is off for these. |
+| Akhand Paatth | An unbroken cover-to-cover reading of SGGS, taking around 48 hours in relay. The reason this feature exists. |
+| Sangat | The congregation, watching the projection. |
+| Larivaar | Gurmukhi written without spaces between words, as in the original manuscripts. A display option, and one that changes verse heights -- hence its place in `layout-revision.js`. |
 
 ## Modules
 
 | File | Responsibility |
 | --- | --- |
 | `useAkhandpattScroll.js` | Owns the scroll loop, mouse wheel handling, seeking to a line, just-in-time loading and pruning, and cross-window sync. The helpers below keep this file focused on behaviour rather than arithmetic. |
-| `akhandpatt-window.js` | Pure model of the loaded window of Shabads -- append / prepend / drop, with no DOM or React. Unit-tested. |
+| `shabad-window.js` | Pure model of the loaded window of Shabads -- append / prepend / drop, with no DOM or React. Unit-tested. |
+| `shabad-feed.js` | The only place that reads Shabads from the database. Turns Realm rows into plain objects and bridges the gaps in the ShabadID sequence, so "the next Shabad" means the next one that exists. |
 | `scroll-config.js` | Every tunable constant, each with the reasoning (and usually the measurement) behind its value, plus the speed model. Read this before changing a number. |
-| `scroll-sync.js` | Converts a scroll position to a *content* anchor (`{ verseId, fraction }`) and back, so the preview and the projection can agree on a line despite laying it out at very different sizes. |
+| `scroll-anchor.js` | Converts a scroll position to a *content* anchor (`{ verseId, fraction }`) and back, so the preview and the projection can agree on a line despite laying it out at very different sizes. |
+| `verse-elements.js` | The only place that knows a verse is found in the DOM by `data-verseid`. `Slide.jsx` stamps the attribute; everything that measures verses reads it through here. |
+| `layout-revision.js` | Names the settings that change a verse's height, and builds the token that tells the deck a reflow happened so it can put the reader's line back. |
+| `reading-position.js` | Remembers where the reader had got to, outside React, so a render fault that unmounts the deck resumes the reading instead of restarting it. |
 | `scroll-debug.js` | Opt-in trace buffer for diagnosing scroll problems. Inert unless switched on. |
 
 ## Why a content anchor
@@ -22,11 +43,47 @@ setting is on. Slide (non-Akhand-Paatth) view does not import any of it.
 The operator's preview pane and the sangat's projection show the same Gurbani at
 very different sizes, so a pixel offset means nothing between them. The preview
 broadcasts *which verse is on its centre line and how far through it*, and the
-projection resolves that against its own layout. See `scroll-sync.js`.
+projection resolves that against its own layout. See `scroll-anchor.js`.
 
 The related styling rule -- that everything contributing to a verse's height must
 be viewport-relative so the preview stays a true scaled replica -- lives in
 `www/src/scss/viewer/verse-slide/_verse-slide.scss`.
+
+## The three settle loops
+
+Layout does not finish when React commits. Fonts arrive late, a resize animates
+over many frames, and a newly mounted Shabad inflates as its Gurmukhi loads --
+all of which move the Gurbani out from under the reader unless something holds
+it. `useAkhandpattScroll` runs three short correction loops for this. They look
+alike and are not interchangeable:
+
+| Loop | Triggered by | Corrects | Stops when |
+| --- | --- | --- | --- |
+| `startSeekSettle` | Opening or seeking to a line | Pins that verse to its target position on screen | A fixed window, plus a one-shot `document.fonts.ready` re-pin for a cold font load that finishes later |
+| `startAnchorSettle` | A Shabad prepended above the reader | Adds the measured growth above the anchor to `scrollTop` | The height holds steady for a run of frames, after a minimum floor and under a cap |
+| The viewport repair, inside the main frame loop | The container resizing, or `layoutRevision` changing | Re-resolves the held content anchor to a scroll position | `scrollHeight` holds steady, or the backstop expires |
+
+`document.fonts.ready` is the honest signal for the first, because that is where
+a cold font load actually bites. It would add nothing to the other two: a prepend
+mid-reading and a resize both happen long after the fonts have loaded, so the
+promise is already resolved and the loops still have to watch the layout itself.
+
+## Why the hook is one file
+
+`useAkhandpattScroll.js` is large, and deliberately so. Everything that can be
+reasoned about on its own has already been lifted out into the modules above:
+the window model, the database reads, the anchor arithmetic, the DOM contract,
+the reflow token, the tunables. Each of those is separately testable, and is
+separately tested.
+
+What is left is a single state machine over shared mutable refs -- is a gesture
+in progress, is a seek settling, is a load in flight, is this window following
+another -- where almost every effect has to consult almost all of them. Splitting
+it along the obvious seams (autoscroll, wheel, seek, just-in-time loading,
+cross-window sync) would not remove that coupling; it would move it into a bag of
+refs threaded through five hook signatures, and make the sequencing between them
+harder to see rather than easier. The size is a property of the problem, and the
+comments carry the reasoning that the file structure otherwise would.
 
 ## Debugging a scroll problem
 

@@ -1,7 +1,7 @@
 import {
   readScrollAnchor,
   resolveAnchorScrollTop,
-} from '../../../www/main/viewer/akhandpatt/scroll-sync';
+} from '../../../www/main/viewer/akhandpatt/scroll-anchor';
 import { createDeck } from './deck-fixture';
 
 /**

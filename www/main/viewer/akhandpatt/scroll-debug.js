@@ -14,13 +14,20 @@
  *
  *     window.__akhandDebug = true;   // start recording
  *     // ...reproduce the problem...
- *     copy(window.__akhandLog);      // timestamped events, oldest 4000 kept
+ *     copy(window.__akhandLog);      // timestamped events, newest 4000 kept
  *     window.__akhandDebug = false;  // stop
  *
  * Each entry is `{ t, event, ...data }` where `t` is `performance.now()` in ms
- * and `event` is the deck operation (`seed`, `seek`, `append`, `prepend`,
- * `pruneTop`, `anchorComp`, ...). Correlate `t` with a sampled `scrollTop` trace
- * to see exactly which operation moved the scroll position and by how much.
+ * and `event` names the deck operation. Correlate `t` with a sampled `scrollTop`
+ * trace to see exactly which operation moved the scroll position and by how much.
+ *
+ * The events, grouped by what they tell you:
+ *
+ * - Opening a reading: `seed`, `seekApply`, `backJump`, `reseedForPrunedVerse`
+ * - Just-in-time loading: `append`, `prepend`, `appendFailed`, `prependFailed`
+ * - Releasing memory behind the reader: `prune`, `pruneBottom`
+ * - Holding the reader's place: `anchorComp`, `anchorSettle`
+ * - Manual scrolling: `wheelResume`
  */
 /* eslint-disable no-underscore-dangle */
 

@@ -15,9 +15,9 @@
  * sizes are read by `bakePanktee` and `useContentFontSizes`, the visibility flags
  * by `Slide` -- and a list assembled by eye from those files would quietly rot.
  *
- * The test in `test/viewer/akhandpatt/layout-revision.test.js` checks this list
- * against what the Slide subtree actually reads, so adding a height-affecting
- * setting without adding it here fails the build.
+ * The test in `test/viewer/akhandpatt/layout-revision.test.js` partitions every
+ * setting the Slide subtree reads into this list and an explicit height-neutral
+ * one, so a new setting that nobody has classified fails the build.
  */
 export const LAYOUT_AFFECTING_SETTINGS = [
   // Type size: scales the Gurbani and each of the three content lines. The two

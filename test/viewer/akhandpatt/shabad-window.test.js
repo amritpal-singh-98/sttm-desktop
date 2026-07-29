@@ -4,9 +4,10 @@ import {
   prependShabad,
   dropFirstSegment,
   dropLastSegment,
-  nextShabadId,
-  prevShabadId,
-} from '../../../www/main/viewer/akhandpatt/akhandpatt-window';
+  lastShabadId,
+  firstShabadId,
+  shabadIdOfVerse,
+} from '../../../www/main/viewer/akhandpatt/shabad-window';
 
 /**
  * The sliding window of Shabads mounted during infinite scroll. Its invariant --
@@ -124,23 +125,37 @@ describe('dropFirstSegment / dropLastSegment', () => {
   });
 });
 
-describe('nextShabadId / prevShabadId', () => {
-  it('walks the Granth sequentially from the window edges', () => {
-    let shabadWindow = createWindow(5480, verses(5480, 4));
-    shabadWindow = appendShabad(shabadWindow, 5481, verses(5481, 4));
-    expect(nextShabadId(shabadWindow)).toBe(5482);
-    expect(prevShabadId(shabadWindow)).toBe(5479);
+describe('shabadIdOfVerse', () => {
+  it('finds the owning Shabad across segment boundaries', () => {
+    let shabadWindow = createWindow(10, verses(10, 3));
+    shabadWindow = appendShabad(shabadWindow, 11, verses(11, 2));
+    shabadWindow = appendShabad(shabadWindow, 12, verses(12, 4));
+
+    // First, middle and last verse of each segment, including both boundaries.
+    expect(shabadIdOfVerse(shabadWindow, 10000)).toBe(10);
+    expect(shabadIdOfVerse(shabadWindow, 10002)).toBe(10);
+    expect(shabadIdOfVerse(shabadWindow, 11000)).toBe(11);
+    expect(shabadIdOfVerse(shabadWindow, 11001)).toBe(11);
+    expect(shabadIdOfVerse(shabadWindow, 12000)).toBe(12);
+    expect(shabadIdOfVerse(shabadWindow, 12003)).toBe(12);
   });
 
-  it('stops cleanly at the start of the Granth', () => {
-    // Shabad ids are 1-indexed, so backward loading must stop rather than
-    // request id 0 and thrash against an empty result every frame.
-    expect(prevShabadId(createWindow(1, verses(1, 4)))).toBeNull();
+  it('returns null for a verse that is not mounted', () => {
+    expect(shabadIdOfVerse(createWindow(10, verses(10, 3)), 99999)).toBeNull();
+  });
+});
+
+describe('lastShabadId / firstShabadId', () => {
+  it('reports the ids at the window edges', () => {
+    let shabadWindow = createWindow(5480, verses(5480, 4));
+    shabadWindow = appendShabad(shabadWindow, 5481, verses(5481, 4));
+    expect(lastShabadId(shabadWindow)).toBe(5481);
+    expect(firstShabadId(shabadWindow)).toBe(5480);
   });
 
   it('returns null for an empty window', () => {
     const empty = { segments: [], verses: [] };
-    expect(nextShabadId(empty)).toBeNull();
-    expect(prevShabadId(empty)).toBeNull();
+    expect(lastShabadId(empty)).toBeNull();
+    expect(firstShabadId(empty)).toBeNull();
   });
 });
