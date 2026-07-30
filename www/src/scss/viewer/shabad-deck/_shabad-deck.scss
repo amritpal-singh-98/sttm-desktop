@@ -3,6 +3,11 @@
   background-position: center;
   height: 100%;
 
+  // Everything here must either be inert on the slide view or non-animatable:
+  // `#viewer-container *` in `_viewer.scss` puts a blanket `0.2s all` transition
+  // on every descendant, so any layout property that differs between the two
+  // views animates for 200ms when the view changes -- which reads as a misc
+  // slide drifting into place over a reading rather than simply appearing.
   &.akhandpatt-view {
     background-attachment: fixed;
     background-size: cover;
@@ -11,7 +16,6 @@
     // anchoring would add a second, conflicting shift and make the scroll jump
     // backwards through short Shabads. Disable it so compensation is exact.
     overflow-anchor: none;
-    padding-bottom: 10px;
     // Positioning context for the centred seeding loader overlay.
     position: relative;
     width: 100%;

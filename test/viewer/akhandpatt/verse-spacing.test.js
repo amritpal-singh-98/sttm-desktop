@@ -5,6 +5,7 @@ const {
   DEFAULT_LINE_SPACING,
   DEFAULT_VERSE_SPACING,
 } = require('../../../www/main/common/constants');
+const { ruleBody, withoutComments } = require('./scss-rule');
 
 const SCSS_PATH = path.join(
   __dirname,
@@ -15,28 +16,6 @@ const DECK_PATH = path.join(__dirname, '../../../www/main/viewer/ShabadDeck/Shab
 
 const source = fs.readFileSync(SCSS_PATH, 'utf8');
 const deckSource = fs.readFileSync(DECK_PATH, 'utf8');
-
-/** Strip `//` line comments so prose about pixels isn't mistaken for code. */
-const withoutComments = (text) => text.replace(/^\s*\/\/.*$/gm, '');
-
-/** Extract a top-level rule's body by brace matching. */
-const ruleBody = (text, selector) => {
-  const start = text.indexOf(`${selector} {`);
-  if (start === -1) {
-    throw new Error(`selector ${selector} not found`);
-  }
-  let depth = 0;
-  for (let i = text.indexOf('{', start); i < text.length; i += 1) {
-    if (text[i] === '{') depth += 1;
-    if (text[i] === '}') {
-      depth -= 1;
-      if (depth === 0) {
-        return text.slice(text.indexOf('{', start) + 1, i);
-      }
-    }
-  }
-  throw new Error(`unbalanced braces in ${selector}`);
-};
 
 describe('Akhand Paatth verse spacing', () => {
   // The operator scrolls the deck by what they see in the preview pane, so the
