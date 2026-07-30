@@ -124,3 +124,34 @@ describe('showing a misc slide interrupts the reading rather than ending it', ()
     expect(addMiscSlide).toMatch(/setAutoplayToggle\(false\)/);
   });
 });
+
+describe('which view is live is decided once', () => {
+  /**
+   * `akhandpatt` is the operator's chosen view; `akhandpatt && !isMiscSlide` is
+   * whether the continuous view is actually on screen. Those are different
+   * questions, and everything that renders, measures or scrolls the deck keys
+   * off the second.
+   *
+   * `Slide` used to work it out again from the same two inputs, with a comment
+   * saying it mirrored `ShabadDeck`. A comment is not a mechanism: a third term
+   * added to the rule would have left the deck and its own slides disagreeing
+   * about which view they were in. `ShabadDeck` now passes the answer down.
+   */
+  const DERIVES_VIEW_IS_LIVE = {
+    'viewer/ShabadDeck/ShabadDeck.jsx': 'owns the answer and hands it to everything it renders',
+    // The navigator runs in the control window, the deck in the viewer; there is
+    // no component tree between them to pass a prop down. Both read the same two
+    // settings from the shared store, which is the coupling that keeps them
+    // honest, and this one asks a further question of its own on top.
+    'navigator/shabad/ArrowIcon.jsx':
+      'a different window, asking whether the reading advances itself',
+  };
+
+  const derivations = [...files.entries()]
+    .filter(([, source]) => /akhandpatt\s*&&\s*!isMiscSlide/.test(source))
+    .map(([file]) => file);
+
+  it('is derived only where it has been argued for', () => {
+    expect(derivations.sort()).toEqual(Object.keys(DERIVES_VIEW_IS_LIVE).sort());
+  });
+});

@@ -12,7 +12,7 @@ import { shallowEqual } from '../../common/utils';
 
 global.platform = require('../../desktop_scripts');
 
-const Slide = React.memo(({ verseObj, nextLineObj, isMiscSlide, updateVerseRef }) => {
+const Slide = React.memo(({ verseObj, nextLineObj, isMiscSlide, akhandpattView, updateVerseRef }) => {
   const {
     larivaar,
     larivaarAssist,
@@ -27,7 +27,6 @@ const Slide = React.memo(({ verseObj, nextLineObj, isMiscSlide, updateVerseRef }
     content1Visibility,
     content2Visibility,
     content3Visibility,
-    akhandpatt,
     slideTransitions,
   } = useStoreState(
     // Subscribe to only the formatting fields this Slide renders from, compared
@@ -49,7 +48,6 @@ const Slide = React.memo(({ verseObj, nextLineObj, isMiscSlide, updateVerseRef }
       content1Visibility: state.userSettings.content1Visibility,
       content2Visibility: state.userSettings.content2Visibility,
       content3Visibility: state.userSettings.content3Visibility,
-      akhandpatt: state.userSettings.akhandpatt,
       slideTransitions: state.userSettings.slideTransitions,
     }),
     shallowEqual,
@@ -58,11 +56,6 @@ const Slide = React.memo(({ verseObj, nextLineObj, isMiscSlide, updateVerseRef }
   const { activeVerseId } = useStoreState((state) => state.navigator);
   const [showVerse, setShowVerse] = useState(true);
   const [orderMarkup, setOrderMarkup] = useState(null);
-
-  // Mirrors `ShabadDeck`: a misc slide is an ordinary slide even while the
-  // operator's chosen view is Akhand Paatth, so it keeps the fade, the
-  // scroll-into-view and the cast that the continuous view deliberately skips.
-  const akhandpattView = akhandpatt && !isMiscSlide;
 
   const activeVerseRef = useRef(null);
 
@@ -261,6 +254,7 @@ Slide.propTypes = {
   verseObj: PropTypes.object,
   nextLineObj: PropTypes.object,
   isMiscSlide: PropTypes.bool,
+  akhandpattView: PropTypes.bool,
   bgColor: PropTypes.string,
   updateVerseRef: PropTypes.func,
 };

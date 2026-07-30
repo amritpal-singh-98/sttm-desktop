@@ -69,6 +69,8 @@ function ShabadDeck() {
   // a blank screen) takes the deck over for as long as it is up, without changing
   // that choice. Everything that renders, measures or scrolls the continuous view
   // keys off this instead, so the two can never disagree about which view is live.
+  // Slides are handed the answer rather than working it out again, for the same
+  // reason.
   const akhandpattView = akhandpatt && !isMiscSlide;
   const [activeVerse, setActiveVerse] = useState([]);
   const [nextVerse, setNextVerse] = useState({});
@@ -329,10 +331,11 @@ function ShabadDeck() {
           verseObj={activeVerseObj}
           nextLineObj={nextVerse}
           isMiscSlide={isMiscSlide}
+          akhandpattView={akhandpattView}
           updateVerseRef={updateVerseRef}
         />
       )),
-    [activeVerse, nextVerse, isMiscSlide, updateVerseRef],
+    [activeVerse, nextVerse, isMiscSlide, akhandpattView, updateVerseRef],
   );
 
   return (
@@ -387,7 +390,11 @@ function ShabadDeck() {
           {activeVerse.length ? (
             verseSlides
           ) : (
-            <Slide isMiscSlide={isMiscSlide} bgColor={applyOverlay()} />
+            <Slide
+              isMiscSlide={isMiscSlide}
+              akhandpattView={akhandpattView}
+              bgColor={applyOverlay()}
+            />
           )}
         </div>
         {akhandpattView && isSeeding && !activeVerse.length && (
