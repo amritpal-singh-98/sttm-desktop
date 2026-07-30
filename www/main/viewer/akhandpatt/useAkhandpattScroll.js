@@ -294,6 +294,14 @@ export const useAkhandpattScroll = ({
     }
   };
 
+  // The sub-pixel offset belongs to Akhand Paatth alone, so leaving the view --
+  // or unmounting -- hands back a wrapper with no residual fraction of a pixel
+  // and no transform, a transform being a stacking and compositing boundary that
+  // ordinary slides never asked for. This is deliberately its own effect: the
+  // scroll loop is gated on `isPlaying` and registers no cleanup while paused,
+  // so a wheel nudge on a paused deck would otherwise leave an offset behind.
+  useEffect(() => clearSubPixelOffset, [akhandpatt]);
+
   // Write the scroll position and keep the float accumulator in step, clamped so
   // short content can never come to rest scrolled past its end (or above 0).
   const setScrollTop = (value) => {
@@ -836,6 +844,11 @@ export const useAkhandpattScroll = ({
       setIsSeeding(false);
       cancelAnchorSettle();
       prependCompPendingRef.current = false;
+      // Leaving the view ends the reading. The remembered place exists to
+      // survive a remount *within* a reading, so keeping it here would let a
+      // later return to the same Shabad open wherever the last reading drifted
+      // to -- possibly hours of Gurbani away -- instead of the selected line.
+      forgetReadingPosition();
       return undefined;
     }
     if (infinite && seedShabadId) {
@@ -1214,9 +1227,6 @@ export const useAkhandpattScroll = ({
     rafId = requestAnimationFrame(step);
     return () => {
       cancelAnimationFrame(rafId);
-      // Leave no sub-pixel offset (or its stacking context) behind on a deck
-      // that has stopped scrolling or left Akhand Paatth view.
-      clearSubPixelOffset();
     };
   }, [akhandpatt, isPlaying]);
 

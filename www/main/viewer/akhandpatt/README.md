@@ -99,6 +99,16 @@ every measurement in the hook still finds them, and the remainder is carried as 
 transform is purely visual, so `scrollHeight`, `offsetTop` and the anchor
 geometry are untouched.
 
+## When the reading position is forgotten
+
+`reading-position.js` answers "where had this reading got to?" without knowing why
+it is being asked, so the hook alone can tell a remount -- which should resume --
+from a new intention, which must not. It is dropped when the reader opens a
+different Shabad, when they select a verse the deck has already pruned away, and
+when they leave Akhand Paatth view. Every bug in this area has been a missing one
+of those three rather than a fault in the module, so all three are asserted in
+`test/viewer/akhandpatt/reading-position.test.js`.
+
 ## Why the hook is one file
 
 `useAkhandpattScroll.js` is large, and deliberately so. Everything that can be

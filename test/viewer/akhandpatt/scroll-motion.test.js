@@ -8,6 +8,8 @@
  * screen moved in halves. Neither is visible to a unit test of the hook, but
  * both reduce to arithmetic, and arithmetic can be pinned down exactly.
  */
+const fs = require('fs');
+const path = require('path');
 const {
   remoteCorrection,
   wholePixels,
@@ -154,5 +156,26 @@ describe('the correction gain', () => {
   it('is a fraction, so a correction can neither overshoot nor be ignored', () => {
     expect(SYNC_CORRECTION_GAIN).toBeGreaterThan(0);
     expect(SYNC_CORRECTION_GAIN).toBeLessThan(1);
+  });
+});
+
+describe('who owns the sub-pixel offset', () => {
+  const hook = fs.readFileSync(
+    path.join(__dirname, '../../../www/main/viewer/akhandpatt/useAkhandpattScroll.js'),
+    'utf8',
+  );
+
+  it('is written and cleared in one place each', () => {
+    // A second writer would compete with the scroll for the same transform, and
+    // whichever wrote last would decide where the deck appeared to be.
+    expect(hook.match(/\.style\.transform\s*=/g)).toHaveLength(2);
+  });
+
+  it('is cleared for the whole life of the view, not just while it scrolls', () => {
+    // The scroll loop returns early when paused and so registers no cleanup at
+    // all; hanging the clear off it would strand an offset -- and the stacking
+    // context that comes with it -- on the ordinary slide view after a wheel
+    // nudge on a paused deck.
+    expect(hook).toMatch(/useEffect\(\(\)\s*=>\s*clearSubPixelOffset,\s*\[akhandpatt\]\)/);
   });
 });

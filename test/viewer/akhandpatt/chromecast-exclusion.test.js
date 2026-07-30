@@ -42,7 +42,31 @@ describe('Akhand Paatth and Chromecast are mutually exclusive', () => {
 
   it('turns the setting off when a cast session starts', () => {
     const body = handlerBody(controller, 'cast-session-active');
-    expect(body).toMatch(/actionName:\s*'setAkhandpatt'/);
-    expect(body).toMatch(/payload:\s*false/);
+    expect(body).toMatch(/setAkhandpatt\(false\)/);
+  });
+
+  it('writes through the store rather than to a settings path', () => {
+    // The inert original wrote `store.set('...display-options.akhandpaatt')`.
+    // Going through the action is what makes the change persist, swap the body
+    // class and re-render the deck.
+    expect(controller).toMatch(/actionName:\s*'setAkhandpatt'/);
+  });
+
+  it('remembers what the operator had before it interfered', () => {
+    const body = handlerBody(controller, 'cast-session-active');
+    // Read before the write, or the captured value is the one we just forced.
+    const captured = body.indexOf('akhandpattBeforeCast =');
+    const forced = body.indexOf('setAkhandpatt(false)');
+    expect(captured).toBeGreaterThan(-1);
+    expect(forced).toBeGreaterThan(captured);
+  });
+
+  it('hands the setting back when the cast session stops', () => {
+    // Without this the exclusion is indistinguishable, to the operator, from the
+    // app quietly switching their view off and never admitting it: the change is
+    // persisted, so it survives restarts and they must find the setting again.
+    const body = handlerBody(controller, 'cast-session-stopped');
+    expect(body).toMatch(/if\s*\(akhandpattBeforeCast\)/);
+    expect(body).toMatch(/setAkhandpatt\(true\)/);
   });
 });
