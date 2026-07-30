@@ -1,16 +1,50 @@
 import { useEffect, useRef } from 'react';
 import PropTypes from 'prop-types';
 
+const TEXT_ENTRY = [
+  'input:not([type])',
+  'input[type="text"]',
+  'input[type="search"]',
+  'input[type="password"]',
+  'input[type="email"]',
+  'input[type="url"]',
+  'input[type="tel"]',
+].join(', ');
+
 /**
- * Keys a focused `<button>` already acts on natively. Letting a shortcut fire as
- * well double-handles them -- pressing Space on the focused autoplay button would
- * both click it and hit its Space shortcut, toggling twice and appearing dead.
+ * Keys that a focused control already acts on itself, paired with the control.
+ * A shortcut must stay out of their way for two reasons: it would double-handle
+ * the press, and -- because `useKeys` cancels the browser default for Space and
+ * the vertical arrows -- it would take the key away from the control entirely.
  *
- * Deliberately NOT every key: a button keeps DOM focus after a mouse click, so
- * suppressing all shortcuts while one is focused would silently disable
- * arrow-key line navigation until focus moved elsewhere.
+ * Every entry is deliberately narrow, listing only the keys that control truly
+ * owns. The blanket form of this rule ("ignore shortcuts whenever a control has
+ * focus") reads as obviously safe and silently removes most of the app's
+ * keyboard, so each list below is the exhaustive set and nothing more.
  */
-const BUTTON_ACTIVATION_KEYS = ['Space', 'Enter', 'NumpadEnter'];
+const NATIVE_KEY_OWNERS = [
+  {
+    // A button is pressed by Space and Enter. Not the arrows: a button keeps DOM
+    // focus after a mouse click, so claiming them here would disable arrow-key
+    // line navigation until focus happened to move elsewhere.
+    selector: 'button',
+    keys: ['Space', 'Enter', 'NumpadEnter'],
+  },
+  {
+    // A slider steps on the arrows and jumps on Home/End/PageUp/PageDown. Space
+    // does nothing to it, so Space is left to the shortcuts -- which is what
+    // lets the reading be paused while the speed slider still holds focus.
+    selector: 'input[type="range"]',
+    keys: ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown'],
+  },
+  {
+    // In text entry the space bar is a character, not a shortcut. Enter and the
+    // arrows are deliberately left to the app: the search box relies on Enter
+    // opening the first result and on the arrows walking the result list.
+    selector: TEXT_ENTRY,
+    keys: ['Space'],
+  },
+];
 
 export const shouldIgnoreShortcut = (event) => {
   const { target } = event;
@@ -20,17 +54,13 @@ export const shouldIgnoreShortcut = (event) => {
 
   // Controls that own the whole keyboard while focused, plus the opt-out marker
   // the Announcement editor already carried.
-  //
-  // A text input is deliberately NOT in this list. The search box is an
-  // `<input type="search">`, and the app's shortcuts are expected to reach it
-  // while the operator is still typing: Enter opens the first result and the
-  // arrows walk the result list. A handler that must not act during text entry
-  // says so itself, by checking whether the search box holds focus.
   if (target.closest('.disable-kb-shortcuts, [contenteditable="true"], textarea, select')) {
     return true;
   }
 
-  return target.closest('button') !== null && BUTTON_ACTIVATION_KEYS.includes(event.code);
+  return NATIVE_KEY_OWNERS.some(
+    ({ selector, keys }) => keys.includes(event.code) && target.closest(selector) !== null,
+  );
 };
 
 export const useKeys = (key, shortcutType, cb) => {
@@ -46,6 +76,10 @@ export const useKeys = (key, shortcutType, cb) => {
         return;
       }
 
+      // Space and the vertical arrows scroll the page, which would fight any
+      // shortcut bound to them. Cancelling here is safe only because the
+      // owners above have already been let through: this line is what would
+      // otherwise take the arrows off a slider and the space bar off a query.
       const defaultException = ['Space', 'ArrowUp', 'ArrowDown'];
       if (defaultException.includes(event.code)) {
         event.preventDefault();

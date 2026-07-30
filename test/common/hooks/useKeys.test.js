@@ -64,10 +64,6 @@ describe('shouldIgnoreShortcut', () => {
      * longer opened the first result, the arrows no longer walked the results,
      * and every Ctrl combination died -- all while the operator was typing,
      * which is most of the time.
-     *
-     * A handler that must not act during text entry is responsible for saying
-     * so itself, by checking whether the search box holds focus. `Launchpad`'s
-     * `handleSpacebar` is the worked example.
      */
     const searchBox = () => mount('<input id="q" type="search" class="input-box" />')('#q');
 
@@ -86,19 +82,58 @@ describe('shouldIgnoreShortcut', () => {
     });
 
     /**
-     * Space must reach the shortcut layer so `useKeys` still calls
-     * `preventDefault` on it. `InputBox` inserts the character itself; if the
-     * browser were left to insert one too, one keypress would type two spaces.
+     * REGRESSION GUARD. `useKeys` cancels the browser default for Space, so
+     * letting the shortcut layer see it at all meant the character never
+     * reached the query -- multi-word search was impossible. `InputBox` used to
+     * paper over this by re-typing the space itself, but only for two of the
+     * search types, so the other modes simply swallowed it.
      */
-    it('lets Space through, keeping InputBox the only inserter', () => {
-      expect(shouldIgnoreShortcut(keydown(searchBox(), 'Space'))).toBe(false);
+    it('keeps the space bar, so a query can contain more than one word', () => {
+      expect(shouldIgnoreShortcut(keydown(searchBox(), 'Space'))).toBe(true);
+    });
+
+    it('applies to every kind of text entry, not just the search box', () => {
+      const $ = mount(
+        '<input id="plain" /><input id="t" type="text" /><input id="p" type="password" />',
+      );
+      ['#plain', '#t', '#p'].forEach((selector) => {
+        expect(shouldIgnoreShortcut(keydown($(selector), 'Space'))).toBe(true);
+        expect(shouldIgnoreShortcut(keydown($(selector), 'ArrowDown'))).toBe(false);
+      });
     });
   });
 
-  describe('the speed slider (range input)', () => {
+  describe('a slider (range input)', () => {
+    /**
+     * REGRESSION GUARD. `useKeys` cancels Space and the vertical arrows for
+     * every keydown it does not ignore, so a single unrelated `useKeys('Space')`
+     * elsewhere in the document took the arrows off every slider in the app --
+     * the six in Settings as well as the Akhand Paatth speed slider.
+     */
+    const slider = () => mount('<input id="speed" type="range" />')('#speed');
+
+    it('keeps the keys that step it', () => {
+      [
+        'ArrowUp',
+        'ArrowDown',
+        'ArrowLeft',
+        'ArrowRight',
+        'Home',
+        'End',
+        'PageUp',
+        'PageDown',
+      ].forEach((code) => {
+        expect(shouldIgnoreShortcut(keydown(slider(), code))).toBe(true);
+      });
+    });
+
+    /**
+     * Space does nothing to a range input, so it stays with the shortcut layer.
+     * That is what lets the reading be paused straight after nudging the speed,
+     * while the slider still holds focus.
+     */
     it('lets Space through so autoplay can be toggled from the slider', () => {
-      const $ = mount('<input id="speed" type="range" />');
-      expect(shouldIgnoreShortcut(keydown($('#speed'), 'Space'))).toBe(false);
+      expect(shouldIgnoreShortcut(keydown(slider(), 'Space'))).toBe(false);
     });
   });
 

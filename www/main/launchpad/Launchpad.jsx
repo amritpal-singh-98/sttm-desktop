@@ -129,14 +129,6 @@ const Launchpad = () => {
   };
 
   const handleSpacebar = () => {
-    // Space is also a character, so neither branch may act while the operator is
-    // typing a query. Guarding here rather than in the shared keyboard predicate
-    // keeps Enter and the arrows -- which the search box relies on -- reaching
-    // the app.
-    if (document.activeElement === ref.current) {
-      return;
-    }
-
     if (akhandpatt) {
       if (!isMiscSlide && overlayScreen === DEFAULT_OVERLAY) {
         setAutoplayToggle(!autoplayToggle);
