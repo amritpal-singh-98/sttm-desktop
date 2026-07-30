@@ -86,27 +86,26 @@ describe('dropFirstSegment / dropLastSegment', () => {
     return appendShabad(shabadWindow, 5482, verses(5482, 3));
   };
 
-  it('removes exactly one Shabad and reports how many verses went', () => {
-    // `removedCount` is what the hook compensates scroll position by after a top
-    // prune. If it disagreed with the verses actually removed, the deck would
-    // lurch by the difference.
+  it('removes exactly one Shabad, from the end asked for', () => {
+    // A prune that took two segments would jump the reading; one that took none
+    // would let the DOM grow without bound.
     const first = dropFirstSegment(threeShabads());
-    expect(first.removedCount).toBe(4);
-    expect(first.shabadWindow.segments.map((segment) => segment.shabadId)).toEqual([5481, 5482]);
-    expectConsistent(first.shabadWindow);
+    expect(first.segments.map((segment) => segment.shabadId)).toEqual([5481, 5482]);
+    expect(first.verses).toHaveLength(9);
+    expectConsistent(first);
 
     const last = dropLastSegment(threeShabads());
-    expect(last.removedCount).toBe(3);
-    expect(last.shabadWindow.segments.map((segment) => segment.shabadId)).toEqual([5480, 5481]);
-    expectConsistent(last.shabadWindow);
+    expect(last.segments.map((segment) => segment.shabadId)).toEqual([5480, 5481]);
+    expect(last.verses).toHaveLength(10);
+    expectConsistent(last);
   });
 
   it('never empties the window', () => {
     // Something must always be on screen; an empty deck has no anchor, so the
     // follower would have nothing to resolve and the overlay nothing to report.
     const single = createWindow(5480, verses(5480, 4));
-    expect(dropFirstSegment(single)).toEqual({ shabadWindow: single, removedCount: 0 });
-    expect(dropLastSegment(single)).toEqual({ shabadWindow: single, removedCount: 0 });
+    expect(dropFirstSegment(single)).toEqual(single);
+    expect(dropLastSegment(single)).toEqual(single);
   });
 
   it('keeps the window bounded under a long scroll', () => {
@@ -116,7 +115,7 @@ describe('dropFirstSegment / dropLastSegment', () => {
     for (let id = 2; id <= 500; id += 1) {
       shabadWindow = appendShabad(shabadWindow, id, verses(id, 10));
       if (shabadWindow.segments.length > 3) {
-        shabadWindow = dropFirstSegment(shabadWindow).shabadWindow;
+        shabadWindow = dropFirstSegment(shabadWindow);
       }
     }
     expect(shabadWindow.segments).toHaveLength(3);

@@ -816,7 +816,7 @@ export const useAkhandpattScroll = ({
       anchorViewportTop: verseViewportTop(boundaryVerse.ID),
       reason: 'prune',
     };
-    modelRef.current = dropFirstSegment(model).shabadWindow;
+    modelRef.current = dropFirstSegment(model);
     setActiveVerse(modelRef.current.verses);
     // Freeing verses off the top means we're no longer at the start of the Granth.
     atStartRef.current = false;
@@ -852,7 +852,7 @@ export const useAkhandpattScroll = ({
     if (lastFirstTop <= viewportBottom + container.clientHeight * PRUNE_SAFETY_SCREENS) {
       return;
     }
-    modelRef.current = dropLastSegment(model).shabadWindow;
+    modelRef.current = dropLastSegment(model);
     setActiveVerse(modelRef.current.verses);
     // Freeing verses off the bottom means we're no longer at the end of the Granth.
     endedRef.current = false;

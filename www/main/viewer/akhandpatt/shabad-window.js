@@ -80,23 +80,22 @@ export const prependShabad = (shabadWindow, shabadId, verses) => {
  * Drop the first (top-most) Shabad from the window.
  *
  * Removes at most one segment and never empties the window, so there is always
- * something on screen. The `removedCount` lets the caller compensate scroll
- * position for the verses that disappeared from the top.
+ * something on screen. Verses vanishing from the top moves everything below them
+ * up; putting the reading back where it was is the caller's job, and it does that
+ * from measured DOM geometry rather than from a verse count, because verses are
+ * not all the same height.
  *
  * @param {ShabadWindow} shabadWindow
- * @returns {{ shabadWindow: ShabadWindow, removedCount: number }}
+ * @returns {ShabadWindow} The window without its first Shabad
  */
 export const dropFirstSegment = (shabadWindow) => {
   if (shabadWindow.segments.length <= 1) {
-    return { shabadWindow, removedCount: 0 };
+    return shabadWindow;
   }
   const [first, ...rest] = shabadWindow.segments;
   return {
-    shabadWindow: {
-      segments: rest,
-      verses: shabadWindow.verses.slice(first.count),
-    },
-    removedCount: first.count,
+    segments: rest,
+    verses: shabadWindow.verses.slice(first.count),
   };
 };
 
@@ -104,23 +103,20 @@ export const dropFirstSegment = (shabadWindow) => {
  * Drop the last (bottom-most) Shabad from the window.
  *
  * The mirror of {@link dropFirstSegment}. Removing content below the viewport
- * shifts nothing on screen, so -- unlike a top prune -- the caller needs no
- * scroll compensation. Never empties the window.
+ * shifts nothing on screen, so -- unlike a top prune -- there is nothing for the
+ * caller to put back. Never empties the window.
  *
  * @param {ShabadWindow} shabadWindow
- * @returns {{ shabadWindow: ShabadWindow, removedCount: number }}
+ * @returns {ShabadWindow} The window without its last Shabad
  */
 export const dropLastSegment = (shabadWindow) => {
   if (shabadWindow.segments.length <= 1) {
-    return { shabadWindow, removedCount: 0 };
+    return shabadWindow;
   }
   const last = shabadWindow.segments[shabadWindow.segments.length - 1];
   return {
-    shabadWindow: {
-      segments: shabadWindow.segments.slice(0, -1),
-      verses: shabadWindow.verses.slice(0, shabadWindow.verses.length - last.count),
-    },
-    removedCount: last.count,
+    segments: shabadWindow.segments.slice(0, -1),
+    verses: shabadWindow.verses.slice(0, shabadWindow.verses.length - last.count),
   };
 };
 
