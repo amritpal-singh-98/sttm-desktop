@@ -63,6 +63,21 @@ export const shouldIgnoreShortcut = (event) => {
   );
 };
 
+/**
+ * Bind an app-wide keyboard shortcut for as long as the component is mounted.
+ *
+ * Shortcuts here are global: they fire wherever focus happens to be. The only
+ * presses withheld are the ones a focused control genuinely owns, listed in
+ * `NATIVE_KEY_OWNERS` above -- which deliberately does *not* include Enter or
+ * the arrows in text entry, because the search box needs them. A handler bound
+ * to those keys therefore has to decide for itself whether it should act while
+ * the operator is typing, as the Launchpad's verse-stepping handlers do by
+ * checking what has focus.
+ *
+ * @param {string} key A `KeyboardEvent.code`, e.g. 'Space', 'ArrowDown', 'Digit1'
+ * @param {'single'|'combination'} shortcutType Whether Ctrl/Cmd must also be held
+ * @param {(event: KeyboardEvent) => void} cb Runs on keydown, re-read every render
+ */
 export const useKeys = (key, shortcutType, cb) => {
   const callbackRef = useRef(cb);
 
