@@ -132,7 +132,50 @@ Doing it properly means suppressing the *view* without touching the *setting*, t
 way `akhandpattView` in `ShabadDeck` already handles misc slides. That belongs in
 a change that can actually exercise a Chromecast.
 
-## Why the hook is one file
+## What the frame loop costs
+
+Two `requestAnimationFrame` loops run while a reading is playing: the scroll
+step, and a frame loop that holds the anchor, repairs the viewport and
+broadcasts to the follower. The second reads `clientHeight` and `scrollHeight`
+every frame, and because they are separate callbacks the browser sees
+write -> read -> write -> read and recalculates style twice per frame rather
+than once. Merging them, with every read taken before any write, would roughly
+halve that.
+
+It was measured before it was left alone. Over a five-minute continuous
+reading, all of this feature's JavaScript accounted for 0.4% of wall time
+(81ms of 20s) and the main thread was idle 87% of it, while the GPU sat at
+89% -- three full-screen composites per frame, one of them a DisplayLink
+capture over USB. `Layout` fired 0.00 times per frame, because the sub-pixel
+transform moves a compositor layer rather than dirtying layout, and the JS heap
+stayed flat at 40MB with the layer count constant. The bottleneck is not on
+the thread the restructuring would save time on, and rearranging the hot path
+is exactly the kind of change that has caused regressions here before.
+
+The same measurements are why `verse-elements.js` still calls
+`querySelectorAll` each frame instead of caching the node list. A microbenchmark
+will say a cached array is far faster; that benchmark runs under jsdom, whose
+selector engine is not a proxy for Blink's, and the real profile puts the whole
+frame loop inside a rounding error. A cache would have to be invalidated on
+every mount, prune, reflow and setting change -- the precise failure mode the
+window model exists to avoid -- to buy back nothing measurable.
+
+## Where the view modes live
+
+`akhandpatt` and `isMiscSlide` are two independent booleans that between them
+select one of three mutually exclusive things to draw. A single mode value
+would make that explicit and make the impossible combination unrepresentable,
+and every route into the viewer would stop having to remember to clear the
+flags by hand.
+
+That change does not belong here. The flags are upstream, read by components
+this feature does not otherwise touch, and cleared by hand at sixteen call
+sites across the navigator, the addons and the shared slide hook -- so
+converting them would churn a large amount of pre-existing code for no
+behaviour change, inside a pull request about something else. What this feature
+owes instead is that those sites stay correct, which
+`test/navigator/viewer-entry-points.test.js` asserts by walking the source
+rather than by listing the sites known today.
 
 `useAkhandpattScroll.js` is large, and deliberately so. Everything that can be
 reasoned about on its own has already been lifted out into the modules above:
