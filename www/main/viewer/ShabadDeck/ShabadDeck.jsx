@@ -64,6 +64,12 @@ function ShabadDeck() {
   const layoutRevision = useStoreState((state) =>
     buildLayoutRevision(state.userSettings, state.viewerSettings),
   );
+
+  // `akhandpatt` is the operator's chosen view; a misc slide (Mool Mantr, Waheguru,
+  // a blank screen) takes the deck over for as long as it is up, without changing
+  // that choice. Everything that renders, measures or scrolls the continuous view
+  // keys off this instead, so the two can never disagree about which view is live.
+  const akhandpattView = akhandpatt && !isMiscSlide;
   const [activeVerse, setActiveVerse] = useState([]);
   const [nextVerse, setNextVerse] = useState({});
   const deckRef = useRef(null);
@@ -171,16 +177,11 @@ function ShabadDeck() {
   // A SGGS Shabad in Akhand Paatth view scrolls forever, loading the next
   // Shabad just in time; banis, ceremonies and misc slides are finite.
   const isInfiniteShabad =
-    akhandpatt &&
-    !isMiscSlide &&
-    !isSundarGutkaBani &&
-    !isCeremonyBani &&
-    !!activeVerseId &&
-    !!currentShabadId;
+    akhandpattView && !isSundarGutkaBani && !isCeremonyBani && !!activeVerseId && !!currentShabadId;
 
   useEffect(() => {
     const currentShabad = getCurrentShabadId();
-    if (!isMiscSlide && activeVerseId && !akhandpatt) {
+    if (!isMiscSlide && activeVerseId && !akhandpattView) {
       loadShabadVerse(currentShabad, activeVerseId).then((result) =>
         result.map((activeRes) => setActiveVerse([activeRes])),
       );
@@ -197,7 +198,7 @@ function ShabadDeck() {
     }
     // Akhand Paatth Shabad content is owned by useAkhandpattScroll (infinite window).
     if (!isMiscSlide && sundarGutkaBaniId && isSundarGutkaBani) {
-      if (akhandpatt) {
+      if (akhandpattView) {
         // mangalPosition was removed from 3rd argument of loadBani
         loadBani(sundarGutkaBaniId, baniLengthCols[baniLength]).then((baniRows) => {
           setActiveVerse([...baniRows]);
@@ -251,7 +252,7 @@ function ShabadDeck() {
             (ceremonyVerse) => ceremonyVerse && ceremonyVerse.ID === activeVerseId + 1,
           );
           setNextVerse(...nextCeremonyVerse);
-          if (akhandpatt) {
+          if (akhandpattView) {
             setActiveVerse([...ceremonyVerses]);
           } else {
             setActiveVerse([...activeCeremonyVerse]);
@@ -276,7 +277,7 @@ function ShabadDeck() {
     containerRef: deckRef,
     contentRef: deckContentRef,
     verseRefs,
-    akhandpatt: akhandpatt && !isMiscSlide,
+    akhandpatt: akhandpattView,
     infinite: isInfiniteShabad,
     isPlaying: autoplayToggle,
     scrollSpeed: akhandpattScrollSpeed,
@@ -336,7 +337,7 @@ function ShabadDeck() {
 
   return (
     <>
-      {activeVerse.length && akhandpatt ? (
+      {activeVerse.length && akhandpattView ? (
         <AutoPlayIcon
           isSingleDisplay={currentWorkspace === i18n.t('WORKSPACES.SINGLE_DISPLAY')}
           minimizedBySingleDisplay={minimizedBySingleDisplay}
@@ -355,7 +356,7 @@ function ShabadDeck() {
           currentWorkspace === i18n.t('WORKSPACES.SINGLE_DISPLAY') && 'single-display-mode',
           miscSlideText === '' && 'empty-slide',
           minimizedBySingleDisplay && 'single-display-minimized',
-          akhandpatt && !isMiscSlide && 'akhandpatt-view',
+          akhandpattView && 'akhandpatt-view',
           platform === 'win32' && 'win32',
           `theme-${getCurrentThemeInstance().key}`,
         )}
@@ -375,7 +376,7 @@ function ShabadDeck() {
           />
         )}
         {!minimizedBySingleDisplay &&
-          (akhandpatt ? <SpacingTools /> : <PaddingTools isMiscSlide={isMiscSlide} />)}
+          (akhandpattView ? <SpacingTools /> : <PaddingTools isMiscSlide={isMiscSlide} />)}
         <div
           id="viewer-container-slide-wrapper"
           ref={deckContentRef}
@@ -389,7 +390,7 @@ function ShabadDeck() {
             <Slide isMiscSlide={isMiscSlide} bgColor={applyOverlay()} />
           )}
         </div>
-        {akhandpatt && isSeeding && !activeVerse.length && (
+        {akhandpattView && isSeeding && !activeVerse.length && (
           <div className="akhandpatt-loading" aria-live="polite">
             <div className="sttm-loader" />
           </div>

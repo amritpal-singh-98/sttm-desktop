@@ -8,10 +8,8 @@ const { i18n } = remote.require('./app');
 const analytics = remote.getGlobal('analytics');
 
 export const useSlides = () => {
-  const { akhandpatt, autoplayToggle, defaultPaneId } = useStoreState(
-    (state) => state.userSettings,
-  );
-  const { setAkhandpatt, setAutoplayToggle } = useStoreActions((state) => state.userSettings);
+  const { autoplayToggle, defaultPaneId } = useStoreState((state) => state.userSettings);
+  const { setAutoplayToggle } = useStoreActions((state) => state.userSettings);
   const {
     isMiscSlide,
     miscSlideText,
@@ -40,9 +38,12 @@ export const useSlides = () => {
       setIsAnnouncement(false);
     }
     if (!isMiscSlide) {
-      if (akhandpatt) {
-        setAkhandpatt(false);
-      }
+      // `akhandpatt` is deliberately left alone. The viewer already stands a misc
+      // slide down over the continuous view, and the setting is written to disk,
+      // so clearing it here would end the operator's reading for good rather than
+      // interrupting it -- they would come back to the slide view and have to
+      // find the setting again. Autoplay is still stopped, so the reading is
+      // waiting where they left it.
       if (autoplayToggle) {
         setAutoplayToggle(false);
       }

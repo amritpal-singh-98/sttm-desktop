@@ -59,6 +59,11 @@ const Slide = React.memo(({ verseObj, nextLineObj, isMiscSlide, updateVerseRef }
   const [showVerse, setShowVerse] = useState(true);
   const [orderMarkup, setOrderMarkup] = useState(null);
 
+  // Mirrors `ShabadDeck`: a misc slide is an ordinary slide even while the
+  // operator's chosen view is Akhand Paatth, so it keeps the fade, the
+  // scroll-into-view and the cast that the continuous view deliberately skips.
+  const akhandpattView = akhandpatt && !isMiscSlide;
+
   const activeVerseRef = useRef(null);
 
   const visibilityStates = [content1Visibility, content2Visibility, content3Visibility];
@@ -85,7 +90,7 @@ const Slide = React.memo(({ verseObj, nextLineObj, isMiscSlide, updateVerseRef }
   const getFontSize = (verseType) => ({ fontSize: `${verseType}vh` });
 
   useEffect(() => {
-    if (akhandpatt) {
+    if (akhandpattView) {
       setShowVerse(true);
       return;
     }
@@ -98,10 +103,10 @@ const Slide = React.memo(({ verseObj, nextLineObj, isMiscSlide, updateVerseRef }
 
     // eslint-disable-next-line consistent-return
     return () => clearTimeout(timeoutId);
-  }, [verseObj, isMiscSlide, akhandpatt]);
+  }, [verseObj, isMiscSlide, akhandpattView]);
 
   useEffect(() => {
-    if (akhandpatt) {
+    if (akhandpattView) {
       return undefined;
     }
     const timeoutId = setTimeout(() => {
@@ -113,7 +118,7 @@ const Slide = React.memo(({ verseObj, nextLineObj, isMiscSlide, updateVerseRef }
       }
     }, 100);
     return () => clearTimeout(timeoutId);
-  }, [verseObj, akhandpatt]);
+  }, [verseObj, akhandpattView]);
 
   useEffect(() => {
     const markup = [content1, content2, content3].map((content, index) => {
@@ -180,7 +185,7 @@ const Slide = React.memo(({ verseObj, nextLineObj, isMiscSlide, updateVerseRef }
   ) : (
     verseObj && (
       <div
-        className={akhandpatt ? '' : 'verse-slide-wrapper'}
+        className={akhandpattView ? '' : 'verse-slide-wrapper'}
         id={`verse-${verseObj.ID}`}
         ref={(el) => {
           updateVerseRef(verseObj.ID, el);
@@ -191,9 +196,9 @@ const Slide = React.memo(({ verseObj, nextLineObj, isMiscSlide, updateVerseRef }
       >
         <CSSTransition
           in={showVerse}
-          timeout={akhandpatt || !slideTransitions ? 0 : 300}
+          timeout={akhandpattView || !slideTransitions ? 0 : 300}
           classNames="fade"
-          unmountOnExit={!akhandpatt}
+          unmountOnExit={!akhandpattView}
         >
           <div
             className={`verse-slide ${leftAlign ? ' slide-left-align' : ''} ${
