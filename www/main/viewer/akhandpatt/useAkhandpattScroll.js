@@ -161,6 +161,10 @@ export const useAkhandpattScroll = ({
   // rebuild is warranted, letting the seed Shabad be pruned off the top during
   // normal scrolling without ever snapping back to the start.
   const windowSeedRef = useRef(null);
+  // The selection this hook has already responded to. Seeded from the current
+  // value so a mount is never mistaken for a fresh request: the reader asking to
+  // be moved is the *only* thing that should tear down and rebuild the window.
+  const handledSelectionRef = useRef(verseSelectionNonce);
   // Sub-pixel scroll accumulator. `scrollTop` is an integer, so at slow speeds a
   // frame's advance can round to zero and the scroll stalls; accumulating in a
   // float and only rounding on write keeps even the slowest scroll moving.
@@ -976,8 +980,21 @@ export const useAkhandpattScroll = ({
     if (!akhandpatt || !activeVerseId) {
       return;
     }
+    const isNewSelection = handledSelectionRef.current !== verseSelectionNonce;
+    handledSelectionRef.current = verseSelectionNonce;
+
     if (verseRefs.current[activeVerseId]) {
       requestSeek(activeVerseId, 'center');
+      return;
+    }
+    // The line isn't mounted, but that alone doesn't mean it was pruned: on a
+    // mount, and on a newly seeded Shabad, nothing has rendered yet either. The
+    // seed effect marks the window as its own synchronously, before its load
+    // resolves, so the test below cannot tell those apart on its own -- only a
+    // change of selection can. Without this the branch would run on every open
+    // and every remount, discarding the position the seed effect was about to
+    // restore and paying for a second window build.
+    if (!isNewSelection) {
       return;
     }
     if (infiniteRef.current && windowSeedRef.current === seedShabadId) {
