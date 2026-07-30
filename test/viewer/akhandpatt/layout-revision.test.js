@@ -39,12 +39,6 @@ const EXTRA_SOURCES = [
  * something nobody got round to.
  */
 const HEIGHT_NEUTRAL_SETTINGS = [
-  // Which text is shown in a slot, not whether the slot is shown. A slot's
-  // height comes from its visibility flag and its font size, both of which are
-  // classified as height-affecting.
-  'content1',
-  'content2',
-  'content3',
   'announcements',
   // Colour and decoration only.
   'theme',
@@ -178,7 +172,7 @@ describe('LAYOUT_AFFECTING_SETTINGS', () => {
     });
   });
 
-  it('classifies every setting the Slide subtree reads', () => {
+  it('classifies every setting the Slide subtree reads exactly once', () => {
     // The two tests above pin the settings we already know matter. This one
     // catches the setting nobody thought about: anything the subtree reads off
     // `userSettings` has to be a deliberate member of one list or the other.
@@ -194,5 +188,14 @@ describe('LAYOUT_AFFECTING_SETTINGS', () => {
         !LAYOUT_AFFECTING_SETTINGS.includes(name) && !HEIGHT_NEUTRAL_SETTINGS.includes(name),
     );
     expect(unclassified).toEqual([]);
+  });
+
+  it('does not classify any setting as both', () => {
+    // Totality alone is not a partition. Without this, a key sitting in both
+    // lists satisfies the test above while the two lists state opposite reasons
+    // for it -- which is exactly how `content1`..`content3` came to be described
+    // as height-affecting in the module and height-neutral here at the same time.
+    const both = LAYOUT_AFFECTING_SETTINGS.filter((name) => HEIGHT_NEUTRAL_SETTINGS.includes(name));
+    expect(both).toEqual([]);
   });
 });
