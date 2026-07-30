@@ -143,6 +143,62 @@ describe('anchoring across two windows of different geometry', () => {
   });
 });
 
+describe('the sub-pixel scroll split', () => {
+  /**
+   * The scroll loop cannot put a fractional position into `scrollTop` -- Chromium
+   * quantises it to a whole physical pixel, measured on Electron 26 -- so it
+   * truncates and paints the remainder as a transform on the content. That
+   * transform moves the verses' bounding rects, which is how this module measures
+   * them, so the two are coupled whether or not anyone intends them to be.
+   */
+
+  it('reads the anchor off the painted position, not the truncated one', () => {
+    // The split is invisible here: the transform moves the verse rects by exactly
+    // the fraction `scrollTop` was short of, so the anchor comes out identical to
+    // one read from a hypothetical container that could scroll to the fraction
+    // directly. Were that not so, the anchor would describe a line up to a pixel
+    // away from the one the reader is actually looking at.
+    for (let whole = 0; whole <= 1200; whole += 47) {
+      [0.1, 0.25, 0.5, 0.75, 0.9].forEach((fraction) => {
+        const position = whole + fraction;
+        const ideal = previewDeck({ scrollTop: position });
+
+        const deck = previewDeck();
+        deck.writeScrollPosition(position);
+
+        expectSameAnchor(readScrollAnchor(deck), readScrollAnchor(ideal));
+      });
+    }
+  });
+
+  it('still round-trips with a transform applied', () => {
+    // Read and resolve must remain exact inverses, or every anchor broadcast
+    // would nudge the follower by up to a pixel and the two decks would walk
+    // apart over an hours-long Paatth.
+    for (let position = 0.5; position <= 1200; position += 41.37) {
+      const deck = previewDeck();
+      deck.writeScrollPosition(position);
+      const resolved = resolveAnchorScrollTop(deck, readScrollAnchor(deck));
+      expect(resolved).toBeCloseTo(deck.scrollTop, 6);
+    }
+  });
+
+  it('resolves to a whole pixel, so a seek can land a fraction short', () => {
+    // The one residual of the split. `resolveAnchorScrollTop` answers in whole
+    // pixels, so seeking to an anchor drops the fraction the deck was painted
+    // with. Under a pixel, and taken fresh from the DOM each time rather than
+    // carried forward, so it cannot accumulate -- but it is real, and a change
+    // that coarsened the quantum would coarsen this with it.
+    const painted = 703.75;
+    const deck = previewDeck();
+    deck.writeScrollPosition(painted);
+
+    const shortfall = painted - resolveAnchorScrollTop(deck, readScrollAnchor(deck));
+    expect(shortfall).toBeGreaterThanOrEqual(0);
+    expect(shortfall).toBeLessThan(1);
+  });
+});
+
 describe('boundaries', () => {
   it('returns null for a deck with no verses mounted', () => {
     const deck = createDeck({ verseIds: [], verseHeight: 152, clientHeight: 497 });

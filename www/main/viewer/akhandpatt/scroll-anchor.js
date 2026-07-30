@@ -26,6 +26,12 @@ import { mountedVerses, verseElement, verseIdOf } from './verse-elements';
 // constant difference between offset space and the container's content space;
 // measure it once per call from a probe verse instead of taking a bounding rect
 // per verse (which would force a layout for every verse in the deck).
+//
+// The probe's rect carries the sub-pixel transform the scroll loop leaves on the
+// content, and `container.scrollTop` is short by exactly that fraction. Together
+// they describe the position actually painted, which is what an anchor should
+// name -- so this reads the same anchor a container with unlimited scroll
+// precision would have given.
 const offsetToContentDelta = (container, probe) =>
   probe.getBoundingClientRect().top -
   container.getBoundingClientRect().top +

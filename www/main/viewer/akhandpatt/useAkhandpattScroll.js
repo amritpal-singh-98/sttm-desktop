@@ -90,10 +90,11 @@ const MAX_SEED_ATTEMPTS = 25;
  *    Shabad just before the reader reaches the bottom and pruning exhausted
  *    Shabads off the top (with scroll compensation) so the DOM stays bounded
  *    and the scroll never has to stop until the end of the Granth;
- *  - keep the OBS / bottom-bar overlay (`show-line`) in step with the line
- *    currently centred on screen, throttled and without touching verse history.
+ *  - keep the OBS / bottom-bar overlay in step with the line currently centred
+ *    on screen -- sent on `akhandpatt-overlay-line`, throttled, and without
+ *    touching verse history.
  *
- * Finite Akhand Paatth content (Sunder Gutka banis, ceremonies) reuses the same
+ * Finite Akhand Paatth content (Sundar Gutka banis, ceremonies) reuses the same
  * smooth scroll and overlay sync but skips just-in-time loading -- the caller
  * keeps ownership of `activeVerse` for those and sets `infinite` false.
  *
@@ -271,14 +272,20 @@ export const useAkhandpattScroll = ({
 
   // Write a scroll position that may carry a fraction of a pixel.
   //
-  // Chromium can only scroll to a whole *physical* pixel, so on an ordinary 1x
-  // projector a velocity of 3.3px/frame is rendered 3, 4, 3, 3, 4 -- a flutter
-  // that is plainly visible at the speeds this view is read at, and which the
-  // operator's own 2x laptop screen (a 0.5px quantum) does not show. The whole
-  // pixels go to `scrollTop`, where every measurement in this hook still finds
-  // them, and the remainder is carried as a transform on the content, which
-  // paints at sub-pixel precision. A transform is purely visual: `scrollHeight`,
-  // `offsetTop` and the anchor geometry are all unaffected.
+  // Chromium quantises `scrollTop` to a whole *physical* pixel, so on an
+  // ordinary 1x projector a velocity of 3.3px/frame is rendered 3, 4, 3, 3, 4 --
+  // a flutter that is plainly visible at the speeds this view is read at, and
+  // which the operator's own 2x laptop screen (a 0.5px quantum) does not show.
+  // The whole pixels go to `scrollTop` and the remainder is carried as a
+  // transform on the content, which paints at sub-pixel precision.
+  //
+  // The two must stay complementary. `scroll-anchor` measures verses through a
+  // bounding rect, which the transform does shift, so the split is visible to it
+  // -- and correctly so: a shifted rect read against a truncated `scrollTop`
+  // describes the position actually painted. Rounding here instead of
+  // truncating, or transforming by anything other than the discarded remainder,
+  // would put the anchor on a different line from the one on screen.
+  // `scroll-anchor.test.js` pins that.
   const writeScrollPosition = (value) => {
     const container = containerRef.current;
     if (!container) {

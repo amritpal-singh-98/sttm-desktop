@@ -13,7 +13,14 @@
  *   - `offsetTop` is measured from the nearest positioned ancestor, so it is
  *     `c - offsetOrigin` for some constant origin -- the very skew
  *     `offsetToContentDelta` exists to cancel
+ *   - the scroll loop's sub-pixel transform sits on the content wrapper, so it
+ *     moves the verses' rects and not the container's
  */
+
+const {
+  wholePixels,
+  subPixelTransform,
+} = require('../../../www/main/viewer/akhandpatt/scroll-motion');
 
 const CONTAINER_VIEWPORT_TOP = 64;
 
@@ -40,6 +47,8 @@ const createDeck = ({
   const deck = {
     scrollTop,
     clientHeight,
+    // The transform the scroll loop leaves on the content wrapper, in px.
+    contentTranslateY: 0,
     getBoundingClientRect: () => ({ top: CONTAINER_VIEWPORT_TOP }),
   };
 
@@ -52,7 +61,9 @@ const createDeck = ({
       offsetTop: top - offsetOrigin,
       offsetHeight: heights[index],
       contentTop: top,
-      getBoundingClientRect: () => ({ top: CONTAINER_VIEWPORT_TOP - deck.scrollTop + top }),
+      getBoundingClientRect: () => ({
+        top: CONTAINER_VIEWPORT_TOP - deck.scrollTop + top + deck.contentTranslateY,
+      }),
     };
   });
 
@@ -62,6 +73,26 @@ const createDeck = ({
     const id = selector.match(/"(.*)"/)[1];
     return verses.find((verse) => verse.dataset.verseid === id) || null;
   };
+
+  /**
+   * Scroll to a position that may carry a fraction of a pixel, exactly as the
+   * running app does: whole pixels to `scrollTop`, the remainder to a transform
+   * on the content.
+   *
+   * Named after, and routed through, the production code rather than
+   * reimplementing it, so a change to either -- rounding instead of truncating,
+   * or flipping the transform's sign -- shows up in these tests as a failure
+   * rather than as a silent pixel of drift.
+   *
+   * @param {number} value Scroll position in px, fractions included
+   */
+  deck.writeScrollPosition = (value) => {
+    deck.scrollTop = wholePixels(value);
+    const transform = subPixelTransform(value);
+    const translateY = transform.match(/^translateY\((-?[\d.]+)px\)$/);
+    deck.contentTranslateY = translateY ? Number(translateY[1]) : 0;
+  };
+
   return deck;
 };
 

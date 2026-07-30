@@ -42,11 +42,15 @@ export const wholePixels = (position) => Math.floor(position);
 /**
  * The CSS transform that paints the fraction of a pixel `wholePixels` discarded.
  *
- * Chromium scrolls only to whole *physical* pixels, so on a 1x display -- an
- * ordinary projector -- a velocity of 3.3px per frame is rendered 3, 4, 3, 3, 4.
- * Shifting the content by the remainder restores the motion the scroll position
- * could not express. Purely visual: layout, `scrollHeight` and `offsetTop` are
- * all untouched, so every measurement taken elsewhere still holds.
+ * Chromium quantises `scrollTop` to a whole *physical* pixel -- measured on
+ * Electron 26: at a device pixel ratio of 2 it keeps 100.5 but rounds 100.25 to
+ * 100, and at 4 it keeps all four quarters. So on a 1x display, which is what an
+ * ordinary projector is, the quantum is a whole CSS pixel and a velocity of
+ * 3.3px per frame is rendered 3, 4, 3, 3, 4. Shifting the content by the
+ * remainder restores the motion the scroll position could not express.
+ *
+ * The sign matters: the content moves *up* by the fraction `scrollTop` was
+ * short, so the two together land on the requested position.
  *
  * @param {number} position A scroll position in px, fractions included
  * @returns {string} A transform to set on the scrolled content, or '' if none is needed
