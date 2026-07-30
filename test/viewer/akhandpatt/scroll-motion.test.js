@@ -1,0 +1,158 @@
+/**
+ * The two properties that decide whether a reading looks smooth on the hardware
+ * in the Gurdwara, rather than on the machine it was written on.
+ *
+ * Both were regressions found by eye and confirmed by instrumenting the running
+ * app: a projection that lurched around a position both windows agreed on, and
+ * a projection that could only move in whole pixels while the operator's own
+ * screen moved in halves. Neither is visible to a unit test of the hook, but
+ * both reduce to arithmetic, and arithmetic can be pinned down exactly.
+ */
+const {
+  remoteCorrection,
+  wholePixels,
+  subPixelTransform,
+} = require('../../../www/main/viewer/akhandpatt/scroll-motion');
+const {
+  SUB_PIXEL_EPSILON_PX,
+  SYNC_CORRECTION_GAIN,
+} = require('../../../www/main/viewer/akhandpatt/scroll-config');
+
+describe('closing on the window being mirrored', () => {
+  it('moves towards the target, never past it', () => {
+    const correction = remoteCorrection(100, 140);
+    expect(correction).toBeGreaterThan(0);
+    expect(correction).toBeLessThan(40);
+  });
+
+  it('corrects backwards when the follower has run ahead', () => {
+    expect(remoteCorrection(140, 100)).toBeLessThan(0);
+  });
+
+  it('stops once the two agree to within a pixel neither can paint', () => {
+    expect(remoteCorrection(100, 100 + SUB_PIXEL_EPSILON_PX / 2)).toBe(0);
+    expect(remoteCorrection(100, 100 - SUB_PIXEL_EPSILON_PX / 2)).toBe(0);
+  });
+
+  it('converges rather than oscillating', () => {
+    const target = 500;
+    let position = 0;
+    let previousError = Math.abs(target - position);
+    for (let frame = 0; frame < 200; frame += 1) {
+      position += remoteCorrection(position, target);
+      const error = Math.abs(target - position);
+      expect(error).toBeLessThanOrEqual(previousError);
+      previousError = error;
+    }
+    expect(previousError).toBeLessThan(SUB_PIXEL_EPSILON_PX);
+  });
+
+  it('never reverses the reading while it is scrolling', () => {
+    // The coarser of the two guarantees, kept separate because it fails for a
+    // different reason and so says something different when it does. Direction
+    // is categorical: a reader watching the Gurbani move *backwards* has seen a
+    // bug, whatever the pace was. Pace is a matter of degree. If both go red the
+    // correction is swamping the motion; if only the pace test goes red the
+    // motion still leads and only its evenness has regressed.
+    const stepPerFrame = 3.33;
+    let position = 0;
+    let leader = 0;
+    for (let frame = 0; frame < 600; frame += 1) {
+      leader += stepPerFrame;
+      const target = leader + (frame % 2 ? 1 : -1);
+      const advanced = position + stepPerFrame;
+      const next = advanced + remoteCorrection(advanced, target);
+      expect(next).toBeGreaterThan(position);
+      position = next;
+    }
+  });
+
+  it('holds a steady pace despite the two windows disagreeing', () => {
+    // The regression this exists to prevent. The follower took the whole error
+    // every frame -- which is what assigning the remote position amounts to --
+    // so the pixel of layout rounding that two differently-typeset windows will
+    // always disagree by was applied in full, and a steady 3.3px/frame was
+    // rendered as 2, 5, 2, 5: the lurch an operator sees as judder. Taking a
+    // fraction of the error instead leaves the pace within a few percent of the
+    // reading speed that was actually asked for.
+    const stepPerFrame = 3.33;
+    const tolerance = 0.25;
+    let position = 0;
+    let leader = 0;
+    for (let frame = 0; frame < 600; frame += 1) {
+      leader += stepPerFrame;
+      // The worst disagreement the anchor round-trip can produce: a whole pixel
+      // of layout rounding, alternating in sign every frame.
+      const target = leader + (frame % 2 ? 1 : -1);
+      const advanced = position + stepPerFrame;
+      const next = advanced + remoteCorrection(advanced, target);
+      const painted = next - position;
+
+      expect(painted).toBeGreaterThan(0);
+      expect(painted).toBeGreaterThan(stepPerFrame * (1 - tolerance));
+      expect(painted).toBeLessThan(stepPerFrame * (1 + tolerance));
+      position = next;
+    }
+  });
+
+  it('keeps up with the window it mirrors', () => {
+    const stepPerFrame = 3.33;
+    let position = 0;
+    let leader = 200; // Start a viewport behind and catch up.
+    for (let frame = 0; frame < 600; frame += 1) {
+      leader += stepPerFrame;
+      const advanced = position + stepPerFrame;
+      position = advanced + remoteCorrection(advanced, leader);
+    }
+    expect(Math.abs(leader - position)).toBeLessThan(1);
+  });
+});
+
+describe('positions that are not a whole number of pixels', () => {
+  it('scrolls to the whole pixels a container will accept', () => {
+    expect(wholePixels(120.7)).toBe(120);
+    expect(wholePixels(120)).toBe(120);
+  });
+
+  it('paints the remainder the scroll position could not express', () => {
+    expect(subPixelTransform(120.25)).toBe('translateY(-0.25px)');
+  });
+
+  it('asks for no transform when the position is already whole', () => {
+    expect(subPixelTransform(120)).toBe('');
+  });
+
+  it('adds up to the position asked for', () => {
+    for (let step = 0; step < 40; step += 1) {
+      const position = 100 + step * 3.33;
+      const painted = subPixelTransform(position);
+      const fraction = painted ? -parseFloat(painted.slice('translateY('.length)) : 0;
+      expect(wholePixels(position) + fraction).toBeCloseTo(position, 6);
+    }
+  });
+
+  it('moves by an equal amount every frame at a constant velocity', () => {
+    // What `scrollTop` alone cannot do on a 1x display, and the whole reason
+    // this split exists: at 3.33px/frame it can only render 3, 4, 3, 3, 4.
+    const velocity = 3.33;
+    const steps = [];
+    for (let frame = 1; frame <= 60; frame += 1) {
+      const previous = 100 + (frame - 1) * velocity;
+      const current = 100 + frame * velocity;
+      const paint = (position) => {
+        const transform = subPixelTransform(position);
+        const fraction = transform ? -parseFloat(transform.slice('translateY('.length)) : 0;
+        return wholePixels(position) + fraction;
+      };
+      steps.push(paint(current) - paint(previous));
+    }
+    steps.forEach((step) => expect(step).toBeCloseTo(velocity, 6));
+  });
+});
+
+describe('the correction gain', () => {
+  it('is a fraction, so a correction can neither overshoot nor be ignored', () => {
+    expect(SYNC_CORRECTION_GAIN).toBeGreaterThan(0);
+    expect(SYNC_CORRECTION_GAIN).toBeLessThan(1);
+  });
+});

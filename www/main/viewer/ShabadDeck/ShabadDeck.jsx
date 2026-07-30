@@ -67,6 +67,9 @@ function ShabadDeck() {
   const [activeVerse, setActiveVerse] = useState([]);
   const [nextVerse, setNextVerse] = useState({});
   const deckRef = useRef(null);
+  // The verses' own wrapper, so the scroll can carry a sub-pixel remainder as a
+  // transform on the content -- see `useAkhandpattScroll`.
+  const deckContentRef = useRef(null);
 
   const baniLengthCols = {
     short: 'existsSGPC',
@@ -271,6 +274,7 @@ function ShabadDeck() {
 
   const { isSeeding } = useAkhandpattScroll({
     containerRef: deckRef,
+    contentRef: deckContentRef,
     verseRefs,
     akhandpatt: akhandpatt && !isMiscSlide,
     infinite: isInfiniteShabad,
@@ -374,6 +378,7 @@ function ShabadDeck() {
           (akhandpatt ? <SpacingTools /> : <PaddingTools isMiscSlide={isMiscSlide} />)}
         <div
           id="viewer-container-slide-wrapper"
+          ref={deckContentRef}
           style={{
             padding: `${containerPadding.top}px ${containerPadding.right}px ${containerPadding.bottom}px ${containerPadding.left}px`,
           }}

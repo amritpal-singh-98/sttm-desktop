@@ -9,6 +9,8 @@ import {
   WHEEL_GLIDE_MIN_STEP_PX,
   WHEEL_GLIDE_MAX_STEP_PX,
   SCROLL_SYNC_INTERVAL_MS,
+  MAX_FRAME_DELTA_SECONDS,
+  SYNC_SNAP_RATIO,
   REMOTE_SYNC_STALE_MS,
   VIEWPORT_REPAIR_MAX_MS,
   ANCHOR_SETTLE_MAX_MS,
@@ -114,10 +116,29 @@ describe('normalizeWheelDeltaY', () => {
 describe('timing constants', () => {
   it('broadcasts the scroll anchor at least once per frame', () => {
     // During a wheel gesture and the hand-back pause the preview and projection
-    // move at different rates, so the projection steps once per broadcast -- the
-    // interval, not the frame rate, is what the eye sees. Raising this back to
-    // one broadcast every other frame reintroduces visible stepping.
+    // move at different rates, so the projection is chasing a target only as
+    // fresh as the last broadcast -- the interval, not the frame rate, is what
+    // the eye sees. Raising this back to one broadcast every other frame
+    // reintroduces visible stepping.
     expect(SCROLL_SYNC_INTERVAL_MS).toBeLessThanOrEqual(1000 / 60);
+  });
+
+  it('integrates at most a few frames of elapsed time in one step', () => {
+    // The loop advances by velocity x elapsed, so an unbounded elapsed turns any
+    // hitch outside our control -- a collection, a compositor stall, the
+    // operating system scheduling something else -- into one proportional leap.
+    // Long enough that ordinary jitter still integrates exactly; short enough
+    // that a stall reads as a pause rather than a jump.
+    expect(MAX_FRAME_DELTA_SECONDS).toBeGreaterThan(2 / 60);
+    expect(MAX_FRAME_DELTA_SECONDS).toBeLessThan(0.2);
+  });
+
+  it('stops easing and simply goes there once the windows are a real distance apart', () => {
+    // Below this the windows are drifting and easing is right; above it they are
+    // showing different Gurbani, and easing would be a slow smear through
+    // verses nobody asked for. Expressed as a fraction of a viewport.
+    expect(SYNC_SNAP_RATIO).toBeGreaterThan(0);
+    expect(SYNC_SNAP_RATIO).toBeLessThanOrEqual(1);
   });
 
   it('treats an anchor as stale only well after several missed broadcasts', () => {

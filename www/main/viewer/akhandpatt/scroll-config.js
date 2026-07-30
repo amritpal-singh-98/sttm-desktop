@@ -80,15 +80,16 @@ export const JIT_SAMPLE_INTERVAL = 0.2;
 /**
  * Minimum gap (ms) between scroll-position broadcasts to the external display.
  *
- * The external display mirrors the operator's preview by applying the preview's
- * content anchor exactly, and predicts the gaps between broadcasts using the
- * same speed setting -- so during autoplay each arriving anchor lands where the
- * projection already is and the correction is invisible. The gap only shows
- * when the two are moving at different rates: during a manual wheel gesture,
- * where the preview glides many times faster than the shared speed, and in the
- * hand-back pause afterwards, where the preview holds still while the follower
- * is still coasting. In both cases the projection effectively steps once per
- * broadcast, so the interval -- not the frame rate -- is what the eye sees.
+ * The external display mirrors the operator's preview by converging on the
+ * preview's content anchor (see `SYNC_CORRECTION_GAIN`), and predicts the gaps
+ * between broadcasts using the same speed setting -- so during autoplay each
+ * arriving anchor is already where the projection is heading and the correction
+ * is invisible. The gap only shows when the two are moving at different rates:
+ * during a manual wheel gesture, where the preview glides many times faster
+ * than the shared speed, and in the hand-back pause afterwards, where the
+ * preview holds still while the follower is still coasting. In both cases the
+ * projection is chasing a target that is only as fresh as the last broadcast,
+ * so the interval -- not the frame rate -- is what the eye sees.
  *
  * One frame at 60Hz. A per-frame anchor costs a couple of dozen bytes and a
  * handful of layout reads the loop is making anyway, which is nothing next to
@@ -96,6 +97,50 @@ export const JIT_SAMPLE_INTERVAL = 0.2;
  * every gesture rather than only during autoplay.
  */
 export const SCROLL_SYNC_INTERVAL_MS = 16;
+
+/**
+ * How much of its remaining error a follower closes each frame.
+ *
+ * A follower is not told where to be; it runs its own copy of the same motion
+ * (the speed is in verses/second precisely so both windows advance through the
+ * same Gurbani), and a received anchor is a *correction* to that motion. This
+ * distinction is the difference between smooth and juddery: writing the
+ * resolved anchor straight to `scrollTop` makes the projection's position the
+ * sum of two writers -- its own sub-pixel accumulation and a target re-derived
+ * every frame through different typography, different width and the browser's
+ * integer-pixel scroll quantum -- so it lurches forward and back around the
+ * true position even though both windows agree on where that is.
+ *
+ * Feeding the error through a first-order low-pass instead leaves one writer.
+ * The follower converges with a lag of roughly `1 / gain` frames (~5 frames,
+ * imperceptible on a mirrored display) while attenuating the frame-to-frame
+ * disagreement between the two layouts by the same factor.
+ */
+export const SYNC_CORRECTION_GAIN = 0.2;
+
+/**
+ * Fraction of a viewport of error beyond which a follower stops converging and
+ * simply goes there.
+ *
+ * Above this the windows are not drifting apart, they are showing different
+ * Gurbani -- a seek, a search result, a manual scrub -- and easing across the
+ * gap would be a slow smear through unrelated verses rather than a correction.
+ */
+export const SYNC_SNAP_RATIO = 0.5;
+
+/**
+ * Longest frame interval (seconds) the scroll loop will integrate in one step.
+ *
+ * The loop advances by `velocity * elapsed`, which is what keeps the reading
+ * rate honest when the display is not a clean 60Hz. Left unbounded it also
+ * faithfully converts any hitch outside our control -- a garbage collection, a
+ * compositor stall, the operating system scheduling something else -- into a
+ * single proportional leap, which is far more noticeable than the missing
+ * motion it is compensating for. Three frames' worth: long enough that ordinary
+ * jitter still integrates exactly, short enough that a stall reads as a brief
+ * pause and the reading simply resumes.
+ */
+export const MAX_FRAME_DELTA_SECONDS = 0.05;
 
 /**
  * How long (ms) a received scroll anchor keeps a viewer in follower mode.

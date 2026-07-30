@@ -31,10 +31,13 @@ import {
   MIN_MOUNTED_SEGMENTS,
   PRUNE_SAFETY_SCREENS,
   SCROLL_SYNC_INTERVAL_MS,
+  SYNC_SNAP_RATIO,
+  MAX_FRAME_DELTA_SECONDS,
   REMOTE_SYNC_STALE_MS,
   VIEWPORT_REPAIR_MAX_MS,
 } from './scroll-config';
 import { readScrollAnchor, resolveAnchorScrollTop } from './scroll-anchor';
+import { remoteCorrection, wholePixels, subPixelTransform } from './scroll-motion';
 import { traceScroll } from './scroll-debug';
 import { readShabad, readNextShabad, readPrevShabad } from './shabad-feed';
 import {
@@ -96,6 +99,7 @@ const MAX_SEED_ATTEMPTS = 25;
  *
  * @param {object} params
  * @param {React.RefObject<HTMLElement>} params.containerRef The scrollable deck element
+ * @param {React.RefObject<HTMLElement>} params.contentRef The verses' wrapper inside the deck
  * @param {React.MutableRefObject<Object<number, HTMLElement>>} params.verseRefs Verse-id -> DOM node map
  * @param {boolean} params.akhandpatt Whether Akhand Paatth view is active
  * @param {boolean} params.infinite Whether the current content is an infinitely-scrollable SGGS Shabad
@@ -111,6 +115,7 @@ const MAX_SEED_ATTEMPTS = 25;
  */
 export const useAkhandpattScroll = ({
   containerRef,
+  contentRef,
   verseRefs,
   akhandpatt,
   infinite,
@@ -232,6 +237,10 @@ export const useAkhandpattScroll = ({
   // to read the anchor captured before the reflow -- and does so while the DOM
   // is still unpainted, so the correction lands in the same frame as the change.
   const heldAnchorRef = useRef(null);
+  // Where a follower's leader currently is, when that is close enough to be
+  // drift rather than a different passage. Held rather than applied so the
+  // scroll loop remains the only writer of the scroll position.
+  const remoteTargetRef = useRef(null);
   useEffect(() => {
     speedRef.current = scrollSpeed;
   }, [scrollSpeed]);
@@ -256,6 +265,35 @@ export const useAkhandpattScroll = ({
     setSeekNonce((nonce) => nonce + 1);
   };
 
+  // Write a scroll position that may carry a fraction of a pixel.
+  //
+  // Chromium can only scroll to a whole *physical* pixel, so on an ordinary 1x
+  // projector a velocity of 3.3px/frame is rendered 3, 4, 3, 3, 4 -- a flutter
+  // that is plainly visible at the speeds this view is read at, and which the
+  // operator's own 2x laptop screen (a 0.5px quantum) does not show. The whole
+  // pixels go to `scrollTop`, where every measurement in this hook still finds
+  // them, and the remainder is carried as a transform on the content, which
+  // paints at sub-pixel precision. A transform is purely visual: `scrollHeight`,
+  // `offsetTop` and the anchor geometry are all unaffected.
+  const writeScrollPosition = (value) => {
+    const container = containerRef.current;
+    if (!container) {
+      return;
+    }
+    container.scrollTop = wholePixels(value);
+    const content = contentRef && contentRef.current;
+    if (content) {
+      content.style.transform = subPixelTransform(value);
+    }
+  };
+
+  const clearSubPixelOffset = () => {
+    const content = contentRef && contentRef.current;
+    if (content) {
+      content.style.transform = '';
+    }
+  };
+
   // Write the scroll position and keep the float accumulator in step, clamped so
   // short content can never come to rest scrolled past its end (or above 0).
   const setScrollTop = (value) => {
@@ -265,8 +303,12 @@ export const useAkhandpattScroll = ({
     }
     const maxScrollTop = Math.max(0, container.scrollHeight - container.clientHeight);
     const clamped = Math.min(maxScrollTop, Math.max(0, value));
-    container.scrollTop = clamped;
+    writeScrollPosition(clamped);
     scrollTopFloatRef.current = clamped;
+    // Putting the deck somewhere deliberately -- a seek, a pin, a wheel glide --
+    // settles where it should be, so any correction still converging towards a
+    // position from before that decision is now wrong.
+    remoteTargetRef.current = null;
   };
 
   // Put the content point the reader was on back on the centre line. Returns
@@ -927,6 +969,12 @@ export const useAkhandpattScroll = ({
     }
     if (infiniteRef.current && windowSeedRef.current === seedShabadId) {
       traceScroll('reseedForPrunedVerse', { activeVerseId, seedShabadId });
+      // The reader has said where to go, so the place this reading had drifted
+      // to is no longer the place to return to. Without this the reseed below
+      // looks exactly like a remount to the seed effect -- same seed id -- and
+      // it would faithfully restore the scroll position instead of honouring
+      // the selection, landing back where the reading already was.
+      forgetReadingPosition();
       windowSeedRef.current = null;
       setSeedNonce((nonce) => nonce + 1);
     }
@@ -1061,8 +1109,24 @@ export const useAkhandpattScroll = ({
 
     let reportedStepFault = false;
 
+    // Close a fraction of a follower's remaining error each frame, retiring the
+    // target once the two windows agree to within a pixel neither can paint.
+    const converge = (position) => {
+      if (remoteTargetRef.current === null) {
+        return position;
+      }
+      const correction = remoteCorrection(position, remoteTargetRef.current);
+      if (!correction) {
+        remoteTargetRef.current = null;
+        return position;
+      }
+      return position + correction;
+    };
+
     const stepFrame = (timestamp) => {
-      const deltaSeconds = (timestamp - lastTimestamp) / 1000;
+      // Bounded so a hitch outside our control becomes a brief pause rather
+      // than a proportional leap forward -- see `MAX_FRAME_DELTA_SECONDS`.
+      const deltaSeconds = Math.min((timestamp - lastTimestamp) / 1000, MAX_FRAME_DELTA_SECONDS);
       lastTimestamp = timestamp;
 
       // Hold position while a manual wheel gesture owns the scroll (the glide
@@ -1102,9 +1166,10 @@ export const useAkhandpattScroll = ({
         // Accumulate in a float and only round on write, so a sub-pixel-per-frame
         // advance still moves.
         const velocity = speedToVersesPerSecond(speedRef.current) * averageVerseHeight;
-        const next = Math.min(maxScrollTop, scrollTopFloatRef.current + velocity * deltaSeconds);
+        const advanced = scrollTopFloatRef.current + velocity * deltaSeconds;
+        const next = Math.max(0, Math.min(maxScrollTop, converge(advanced)));
         scrollTopFloatRef.current = next;
-        container.scrollTop = next;
+        writeScrollPosition(next);
       }
 
       sinceCentre += deltaSeconds;
@@ -1147,7 +1212,12 @@ export const useAkhandpattScroll = ({
     };
 
     rafId = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(rafId);
+    return () => {
+      cancelAnimationFrame(rafId);
+      // Leave no sub-pixel offset (or its stacking context) behind on a deck
+      // that has stopped scrolling or left Akhand Paatth view.
+      clearSubPixelOffset();
+    };
   }, [akhandpatt, isPlaying]);
 
   // Holding the centre line: across viewport changes here, and across windows.
@@ -1210,7 +1280,19 @@ export const useAkhandpattScroll = ({
       const anchor = JSON.parse(payload);
       const target = resolveAnchorScrollTop(container, anchor);
       if (target !== null) {
-        setScrollTop(target);
+        // A follower is running its own copy of this motion, so an anchor is a
+        // correction to it, not a position to take. Assigning it here would put
+        // two writers on `scrollTop` -- this one and the scroll loop -- and the
+        // projection would visibly lurch around a position both windows already
+        // agree on. Hand the loop the target and let it converge.
+        const drifting =
+          isPlayingRef.current &&
+          Math.abs(target - scrollTopFloatRef.current) < container.clientHeight * SYNC_SNAP_RATIO;
+        if (drifting) {
+          remoteTargetRef.current = target;
+        } else {
+          setScrollTop(target);
+        }
         syncOverlayToCentre();
       }
       // Either the anchor's verse is not mounted here, or honouring it would

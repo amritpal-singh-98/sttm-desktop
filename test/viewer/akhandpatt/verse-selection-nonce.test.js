@@ -58,4 +58,18 @@ describe('verse selection nonce', () => {
     expect(dependencyArrays.length).toBeGreaterThan(0);
     expect(seekDependencies).toHaveLength(1);
   });
+
+  it('wins over the position the reading had drifted to', () => {
+    // When the chosen line has been pruned off the top, the deck is rebuilt from
+    // the same seed -- which is indistinguishable, at the seed effect, from the
+    // deck remounting after a fault. A remount is meant to restore where the
+    // reading had got to, so unless that memory is dropped first the restore
+    // wins and the selection is discarded: the deck lands back where it already
+    // was, which reads as jumping to the previous Shabad instead of the line
+    // that was clicked.
+    const fromTrace = scrollHook.slice(scrollHook.indexOf("traceScroll('reseedForPrunedVerse'"));
+    const reseedBranch = fromTrace.slice(0, fromTrace.indexOf('setSeedNonce'));
+
+    expect(reseedBranch).toMatch(/forgetReadingPosition\(\)/);
+  });
 });

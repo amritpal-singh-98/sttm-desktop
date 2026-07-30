@@ -19,36 +19,37 @@ boxes and both spacing axes), `src/scss/viewer/shabad-deck/_shabad-deck.scss`
 The words below are used throughout this folder and are load-bearing -- several
 of the design decisions only make sense once the distinctions are clear.
 
-| Term | Meaning |
-| --- | --- |
-| Gurbani | The scripture itself; the text being displayed. |
-| Shabad | One composition. The unit the database indexes and this feature loads and drops. Lengths vary enormously, from two verses to several hundred. |
-| Verse | One line of a Shabad, and the unit everything here measures: a `verseId` identifies it, `data-verseid` marks its element, and the scroll anchor is expressed against it. |
-| SGGS | Sri Guru Granth Sahib, the scripture read continuously during an Akhand Paatth. Its Shabads run `1..5540` and are the only ones this feature scrolls on into. |
-| Bani | A named, finite selection -- Japji Sahib, Rehras Sahib, a ceremony. Also loaded into the deck, but it *ends*: there is no "next", so infinite scrolling is off for these. |
-| Akhand Paatth | An unbroken cover-to-cover reading of SGGS, taking around 48 hours in relay. The reason this feature exists. |
-| Sangat | The congregation, watching the projection. |
-| Larivaar | Gurmukhi written without spaces between words, as in the original manuscripts. A display option, and one that changes verse heights -- hence its place in `layout-revision.js`. |
+| Term          | Meaning                                                                                                                                                                         |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Gurbani       | The scripture itself; the text being displayed.                                                                                                                                 |
+| Shabad        | One composition. The unit the database indexes and this feature loads and drops. Lengths vary enormously, from two verses to several hundred.                                   |
+| Verse         | One line of a Shabad, and the unit everything here measures: a `verseId` identifies it, `data-verseid` marks its element, and the scroll anchor is expressed against it.        |
+| SGGS          | Sri Guru Granth Sahib, the scripture read continuously during an Akhand Paatth. Its Shabads run `1..5540` and are the only ones this feature scrolls on into.                   |
+| Bani          | A named, finite selection -- Japji Sahib, Rehras Sahib, a ceremony. Also loaded into the deck, but it _ends_: there is no "next", so infinite scrolling is off for these.       |
+| Akhand Paatth | An unbroken cover-to-cover reading of SGGS, taking around 48 hours in relay. The reason this feature exists.                                                                    |
+| Sangat        | The congregation, watching the projection.                                                                                                                                      |
+| Larivaar      | Gurmukhi written without spaces between words, as in the original manuscripts. A display option, and one that changes verse heights -- hence its place in `layout-revision.js`. |
 
 ## Modules
 
-| File | Responsibility |
-| --- | --- |
-| `useAkhandpattScroll.js` | Owns the scroll loop, mouse wheel handling, seeking to a line, just-in-time loading and pruning, and cross-window sync. The helpers below keep this file focused on behaviour rather than arithmetic. |
-| `shabad-window.js` | Pure model of the loaded window of Shabads -- append / prepend / drop, with no DOM or React. Unit-tested. |
-| `shabad-feed.js` | The only place that reads Shabads from the database. Turns Realm rows into plain objects and bridges the gaps in the ShabadID sequence, so "the next Shabad" means the next one that exists. |
-| `scroll-config.js` | Every tunable constant, each with the reasoning (and usually the measurement) behind its value, plus the speed model. Read this before changing a number. |
-| `scroll-anchor.js` | Converts a scroll position to a *content* anchor (`{ verseId, fraction }`) and back, so the preview and the projection can agree on a line despite laying it out at very different sizes. |
-| `verse-elements.js` | The only place that knows a verse is found in the DOM by `data-verseid`. `Slide.jsx` stamps the attribute; everything that measures verses reads it through here. |
-| `layout-revision.js` | Names the settings that change a verse's height, and builds the token that tells the deck a reflow happened so it can put the reader's line back. |
-| `reading-position.js` | Remembers where the reader had got to, outside React, so a render fault that unmounts the deck resumes the reading instead of restarting it. |
-| `scroll-debug.js` | Opt-in trace buffer for diagnosing scroll problems. Inert unless switched on. |
+| File                     | Responsibility                                                                                                                                                                                                                                                  |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `useAkhandpattScroll.js` | Owns the scroll loop, mouse wheel handling, seeking to a line, just-in-time loading and pruning, and cross-window sync. The helpers below keep this file focused on behaviour rather than arithmetic.                                                           |
+| `shabad-window.js`       | Pure model of the loaded window of Shabads -- append / prepend / drop, with no DOM or React. Unit-tested.                                                                                                                                                       |
+| `shabad-feed.js`         | The only place that reads Shabads from the database. Turns Realm rows into plain objects and bridges the gaps in the ShabadID sequence, so "the next Shabad" means the next one that exists.                                                                    |
+| `scroll-config.js`       | Every tunable constant, each with the reasoning (and usually the measurement) behind its value, plus the speed model. Read this before changing a number.                                                                                                       |
+| `scroll-anchor.js`       | Converts a scroll position to a _content_ anchor (`{ verseId, fraction }`) and back, so the preview and the projection can agree on a line despite laying it out at very different sizes.                                                                       |
+| `scroll-motion.js`       | The arithmetic of moving smoothly: how hard to correct towards the window being mirrored, and how to express a position that is not a whole number of pixels. Both were bugs visible only on a projector; both reduce to functions that can be pinned by tests. |
+| `verse-elements.js`      | The only place that knows a verse is found in the DOM by `data-verseid`. `Slide.jsx` stamps the attribute; everything that measures verses reads it through here.                                                                                               |
+| `layout-revision.js`     | Names the settings that change a verse's height, and builds the token that tells the deck a reflow happened so it can put the reader's line back.                                                                                                               |
+| `reading-position.js`    | Remembers where the reader had got to, outside React, so a render fault that unmounts the deck resumes the reading instead of restarting it.                                                                                                                    |
+| `scroll-debug.js`        | Opt-in trace buffer for diagnosing scroll problems. Inert unless switched on.                                                                                                                                                                                   |
 
 ## Why a content anchor
 
 The operator's preview pane and the sangat's projection show the same Gurbani at
 very different sizes, so a pixel offset means nothing between them. The preview
-broadcasts *which verse is on its centre line and how far through it*, and the
+broadcasts _which verse is on its centre line and how far through it_, and the
 projection resolves that against its own layout. See `scroll-anchor.js`.
 
 The related styling rule -- that everything contributing to a verse's height must
@@ -63,16 +64,40 @@ all of which move the Gurbani out from under the reader unless something holds
 it. `useAkhandpattScroll` runs three short correction loops for this. They look
 alike and are not interchangeable:
 
-| Loop | Triggered by | Corrects | Stops when |
-| --- | --- | --- | --- |
-| `startSeekSettle` | Opening or seeking to a line | Pins that verse to its target position on screen | A fixed window, plus a one-shot `document.fonts.ready` re-pin for a cold font load that finishes later |
-| `startAnchorSettle` | A Shabad prepended above the reader | Adds the measured growth above the anchor to `scrollTop` | The height holds steady for a run of frames, after a minimum floor and under a cap |
-| The viewport repair, inside the main frame loop | The container resizing, or `layoutRevision` changing | Re-resolves the held content anchor to a scroll position | `scrollHeight` holds steady, or the backstop expires |
+| Loop                                            | Triggered by                                         | Corrects                                                 | Stops when                                                                                             |
+| ----------------------------------------------- | ---------------------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `startSeekSettle`                               | Opening or seeking to a line                         | Pins that verse to its target position on screen         | A fixed window, plus a one-shot `document.fonts.ready` re-pin for a cold font load that finishes later |
+| `startAnchorSettle`                             | A Shabad prepended above the reader                  | Adds the measured growth above the anchor to `scrollTop` | The height holds steady for a run of frames, after a minimum floor and under a cap                     |
+| The viewport repair, inside the main frame loop | The container resizing, or `layoutRevision` changing | Re-resolves the held content anchor to a scroll position | `scrollHeight` holds steady, or the backstop expires                                                   |
 
 `document.fonts.ready` is the honest signal for the first, because that is where
 a cold font load actually bites. It would add nothing to the other two: a prepend
 mid-reading and a resize both happen long after the fonts have loaded, so the
 promise is already resolved and the loops still have to watch the layout itself.
+
+## Smoothness on the projection
+
+Two things make the projection harder to scroll smoothly than the operator's own
+preview. Both were found by eye on real hardware before they were understood in
+code, and `scroll-motion.js` holds the arithmetic for each.
+
+**The projection is a follower.** The preview broadcasts an anchor every frame
+while the projection also integrates its own velocity, so one scroll position has
+two writers. The anchor is re-resolved through different typography each frame,
+so it disagrees with the local integration by around a pixel either way at
+random; applied in full, that reads as a stutter. The projection therefore moves
+a fraction of the way towards it (`SYNC_CORRECTION_GAIN`), snapping only when the
+disagreement is too large to be noise (`SYNC_SNAP_RATIO`) or when its own loop is
+not running.
+
+**`scrollTop` can only address a whole physical pixel.** At 3.33px/frame a 1x
+display renders 3, 4, 3, 3, 4 -- plainly visible at reading speed. A 2x laptop
+screen has a 0.5px quantum and does not show it, which is why this looked like a
+projection-only fault for so long. The whole pixels go to `scrollTop`, where
+every measurement in the hook still finds them, and the remainder is carried as a
+`translateY` on the content wrapper, which paints at sub-pixel precision. A
+transform is purely visual, so `scrollHeight`, `offsetTop` and the anchor
+geometry are untouched.
 
 ## Why the hook is one file
 
@@ -96,10 +121,10 @@ comments carry the reasoning that the file structure otherwise would.
 From the DevTools console of the viewer window (or the preview `<webview>`):
 
 ```js
-window.__akhandDebug = true;   // start recording
+window.__akhandDebug = true; // start recording
 // ...reproduce the problem...
-copy(window.__akhandLog);      // timestamped deck operations
-window.__akhandDebug = false;  // stop
+copy(window.__akhandLog); // timestamped deck operations
+window.__akhandDebug = false; // stop
 ```
 
 Line the timestamps up against a sampled `scrollTop` to see which operation moved
