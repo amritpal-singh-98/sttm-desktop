@@ -13,6 +13,7 @@ const ArrowIcon = ({ paneId }) => {
     activeShabadId,
     initialVerseId,
     isCeremonyBani,
+    isMiscSlide,
     activeVerseId,
     activePaneId,
     pane1,
@@ -28,6 +29,7 @@ const ArrowIcon = ({ paneId }) => {
     setActiveVerseId,
     setActivePaneId,
     setActiveShabadId,
+    setIsMiscSlide,
     setPane1,
     setPane2,
     setPane3,
@@ -71,6 +73,11 @@ const ArrowIcon = ({ paneId }) => {
       });
 
   const updatePaneShabad = (direction) => {
+    // The viewer renders nothing but the misc slide while this is set, so leaving
+    // it would silently swallow the click. See `viewer-entry-points.test.js`.
+    if (isMiscSlide) {
+      setIsMiscSlide(false);
+    }
     let currentShabad;
     switch (paneId) {
       case 1:
