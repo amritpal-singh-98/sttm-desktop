@@ -434,22 +434,6 @@ global.platform.ipc.on('next-ang', (event, arg) => {
   global.core.search.loadAng(PageNo, SourceID);
 });
 
-// Casting serialises a snapshot of the viewer's markup and re-sends it per
-// slide change, so a continuously scrolling deck would reach the receiver as a
-// single frozen page of Gurbani. The setting is advertised as unavailable while
-// casting -- that is its `CHROMECAST_UNAVAILABLE` note in `user-settings.json` --
-// and this is what makes the claim true. The store does the rest: persisting the
-// change, swapping the body class, and re-rendering the deck as slides.
-const setAkhandpatt = (payload) =>
-  global.platform.ipc.send(
-    'update-global-setting',
-    JSON.stringify({ settingType: 'userSettings', actionName: 'setAkhandpatt', payload }),
-  );
-
-// Turning the view off is a limitation of casting, not a decision the operator
-// made, so the session borrows the setting rather than overwriting it.
-let akhandpattBeforeCast = false;
-
 global.platform.ipc.on('cast-session-active', () => {
   menuCast.items[0].visible = false;
   menuCast.items[1].visible = true;
@@ -457,9 +441,6 @@ global.platform.ipc.on('cast-session-active', () => {
   store.setUserPref('app.layout.presenter-view', true);
   checkPresenterView();
   updateViewerScale();
-
-  akhandpattBeforeCast = global.getUserSettings.akhandpatt;
-  setAkhandpatt(false);
 
   global.core.platformMethod('updateSettings');
   analytics.trackEvent({
@@ -470,12 +451,6 @@ global.platform.ipc.on('cast-session-active', () => {
 global.platform.ipc.on('cast-session-stopped', () => {
   menuCast.items[1].visible = false;
   menuCast.items[0].visible = true;
-
-  if (akhandpattBeforeCast) {
-    akhandpattBeforeCast = false;
-    setAkhandpatt(true);
-    global.core.platformMethod('updateSettings');
-  }
 
   analytics.trackEvent({
     category: 'chromecast',

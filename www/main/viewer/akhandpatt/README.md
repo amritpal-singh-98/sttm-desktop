@@ -109,6 +109,27 @@ when they leave Akhand Paatth view. Every bug in this area has been a missing on
 of those three rather than a fault in the module, so all three are asserted in
 `test/viewer/akhandpatt/reading-position.test.js`.
 
+## Casting
+
+`user-settings.json` notes that this view is unavailable while casting, and
+upstream tried to enforce that by writing
+`slide-layout.display-options.akhandpaatt` when a cast session starts. Nothing
+has read that path since the store was introduced, so the enforcement has never
+once run: the note is a caveat to the operator, not a promise that the app will
+change the setting for them.
+
+Reviving it is not a rename. `akhandpatt` is persisted, so enforcing it means a
+cast session mutates a saved preference and has to hand it back afterwards -- and
+`cast-session-stopped` does not fire when the app quits, so quitting mid-cast
+would strand the operator's reading mode off across restarts. A dormant path that
+silently disables a persisted setting is worse than no path at all, so there is
+deliberately none; `test/viewer/akhandpatt/casting-leaves-the-setting-alone.test.js`
+holds that line.
+
+Doing it properly means suppressing the *view* without touching the *setting*, the
+way `akhandpattView` in `ShabadDeck` already handles misc slides. That belongs in
+a change that can actually exercise a Chromecast.
+
 ## Why the hook is one file
 
 `useAkhandpattScroll.js` is large, and deliberately so. Everything that can be
