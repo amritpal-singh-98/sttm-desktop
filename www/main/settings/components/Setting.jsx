@@ -4,7 +4,7 @@ import { useStoreState, useStoreActions } from 'easy-peasy';
 
 import { Switch, Checkbox } from '../../common/sttm-ui';
 import { convertToCamelCase } from '../../common/utils';
-import { DEFAULT_LINE_SPACING, DEFAULT_VERSE_SPACING } from '../../common/constants';
+import { resetPaddingUpdates } from '../utils';
 import { settings } from '../../../configs/user-settings.json';
 
 const remote = require('@electron/remote');
@@ -76,41 +76,13 @@ const Setting = ({ settingObj, stateVar, stateFunction }) => {
   };
 
   const handleResetPadding = () => {
-    const defaultPadding = {
-      left: 48,
-      top: 20,
-      right: 0,
-      bottom: 0,
-    };
-    Object.keys(containerPadding).forEach((key) => {
-      if (containerPadding[key] !== defaultPadding[key]) {
-        const payload = { type: key, value: defaultPadding[key] };
-        global.platform.ipc.send(
-          'update-global-setting',
-          JSON.stringify({
-            actionName: 'setPadding',
-            payload,
-            settingType: 'viewerSettings',
-          }),
-        );
-      }
-    });
-    // Akhand Paatth view swaps Padding Tools for the equivalent Spacing control,
-    // so this button restores both -- one "reset the deck's spacing".
-    [
-      { current: verseSpacing, fallback: DEFAULT_VERSE_SPACING, actionName: 'setVerseSpacing' },
-      { current: lineSpacing, fallback: DEFAULT_LINE_SPACING, actionName: 'setLineSpacing' },
-    ].forEach(({ current, fallback, actionName }) => {
-      if (current !== fallback) {
-        global.platform.ipc.send(
-          'update-global-setting',
-          JSON.stringify({
-            actionName,
-            payload: fallback,
-            settingType: 'viewerSettings',
-          }),
-        );
-      }
+    resetPaddingUpdates({
+      containerPadding,
+      verseSpacing,
+      lineSpacing,
+      akhandpatt: userSettings.akhandpatt,
+    }).forEach((update) => {
+      global.platform.ipc.send('update-global-setting', JSON.stringify(update));
     });
   };
 
