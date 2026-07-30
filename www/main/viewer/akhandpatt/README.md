@@ -4,9 +4,11 @@ Continuous "teleprompter" scrolling for Akhand Paatth view: the Gurbani flows
 smoothly past a centre line and runs on into the next Shabad indefinitely,
 instead of the reader clicking from slide to slide.
 
-Reached only from `ShabadDeck` when the `akhandpatt` user setting is on. The one
-exception is `scroll-config.js`, whose speed range the scroll control reads so
-that its slider and the scroll loop cannot disagree about the bounds.
+Reached from `ShabadDeck`, which drives `useAkhandpattScroll` only when the
+`akhandpatt` user setting is on but computes `layout-revision` on every render,
+and from `AutoPlayIcon`, which reads `scroll-config.js` so that its slider and
+the scroll loop cannot disagree about the speed bounds. `module-boundary.test.js`
+holds that list to exactly those three.
 
 This folder is logic only. The controls the operator sees are components in
 `viewer/Slide/` -- `AutoPlayIcon` (play/pause, speed) and `SpacingTools` -- and

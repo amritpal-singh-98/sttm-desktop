@@ -42,8 +42,8 @@ export const useSlides = () => {
       // slide down over the continuous view, and the setting is written to disk,
       // so clearing it here would end the operator's reading for good rather than
       // interrupting it -- they would come back to the slide view and have to
-      // find the setting again. Autoplay is still stopped, so the reading is
-      // waiting where they left it.
+      // find the setting again. Stopping autoplay as well means the reading is
+      // paused rather than running on unseen behind the slide.
       if (autoplayToggle) {
         setAutoplayToggle(false);
       }

@@ -8,7 +8,7 @@
  * Akhand Paatth: every shortcut in the app -- including the arrow keys that drive
  * line navigation during a live programme -- passes through it.
  *
- * jsdom is the right environment here (unlike the scroll-sync suites): the
+ * jsdom is the right environment here (unlike the scroll-geometry suites): the
  * predicate uses only DOM *API* -- `closest`, `matches`, `instanceof Element` --
  * and no layout, all of which jsdom implements faithfully.
  */

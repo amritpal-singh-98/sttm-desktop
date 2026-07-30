@@ -1,10 +1,11 @@
 /**
  * Keeps the `akhandpatt/` folder a folder rather than a dumping ground.
  *
- * Its README tells a reader that everything inside is reached from one place,
- * `ShabadDeck`, with one named exception. That claim is what makes the folder
- * safe to reason about in isolation -- and it is exactly the kind of claim that
- * rots the first time somebody reaches in for a constant. So it is checked.
+ * Its README tells a reader that everything inside is reached from two places,
+ * `ShabadDeck` and `AutoPlayIcon`, and names the modules each reaches for. That
+ * claim is what makes the folder safe to reason about in isolation -- and it is
+ * exactly the kind of claim that rots the first time somebody reaches in for a
+ * constant. So it is checked.
  *
  * A failure here is not necessarily a bug. It is a prompt: either the import
  * belongs somewhere shared (as `font-sizes.js` did, which is why it now sits in
