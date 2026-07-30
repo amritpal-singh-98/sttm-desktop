@@ -442,12 +442,18 @@ global.platform.ipc.on('cast-session-active', () => {
   checkPresenterView();
   updateViewerScale();
 
-  store.set('userPrefs.slide-layout.display-options.akhandpaatt', false);
-  store.set('userPrefs.slide-layout.display-options.disable-akhandpaatt', true);
-  if (global.webview) global.webview.send('clear-apv');
-  global.platform.ipc.send('clear-apv');
+  // Casting serialises a snapshot of the viewer's markup and re-sends it per
+  // slide change, so a continuously scrolling deck would reach the receiver as
+  // a single frozen page of Gurbani. The setting is advertised as unavailable
+  // while casting -- that is its `CHROMECAST_UNAVAILABLE` note in
+  // `user-settings.json` -- and this is what makes the claim true. The store
+  // does the rest: persisting the change, swapping the body class, and
+  // re-rendering the deck as slides.
+  global.platform.ipc.send(
+    'update-global-setting',
+    JSON.stringify({ settingType: 'userSettings', actionName: 'setAkhandpatt', payload: false }),
+  );
 
-  document.body.classList.remove('akhandpaatt');
   global.core.platformMethod('updateSettings');
   analytics.trackEvent({
     category: 'chromecast',
@@ -457,7 +463,6 @@ global.platform.ipc.on('cast-session-active', () => {
 global.platform.ipc.on('cast-session-stopped', () => {
   menuCast.items[1].visible = false;
   menuCast.items[0].visible = true;
-  store.set('userPrefs.slide-layout.display-options.disable-akhandpaatt', false);
   analytics.trackEvent({
     category: 'chromecast',
     action: 'stop',

@@ -778,12 +778,6 @@ ipcMain.on('cast-to-receiver', (event) => {
 ipcMain.on('checkForUpdates', checkForUpdates);
 ipcMain.on('quitAndInstall', () => autoUpdater.quitAndInstall());
 
-ipcMain.on('clear-apv', () => {
-  if (viewerWindow) {
-    viewerWindow.webContents.send('clear-apv');
-  }
-});
-
 ipcMain.on('save-overlay-settings', (event, overlayPrefs) => {
   updateOverlayVars(JSON.parse(overlayPrefs));
 });
