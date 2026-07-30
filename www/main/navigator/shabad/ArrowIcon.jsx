@@ -22,7 +22,7 @@ const ArrowIcon = ({ paneId }) => {
     shortcuts,
   } = useStoreState((state) => state.navigator);
 
-  const { currentWorkspace } = useStoreState((state) => state.userSettings);
+  const { currentWorkspace, akhandpatt } = useStoreState((state) => state.userSettings);
 
   const {
     setInitialVerseId,
@@ -41,6 +41,22 @@ const ArrowIcon = ({ paneId }) => {
     2: pane2.baniType,
     3: pane3.baniType,
   };
+
+  /**
+   * Would stepping to another Shabad mean anything here?
+   *
+   * The arrows move `pane.activeShabad`, which is the operator's last deliberate
+   * selection. A continuous Akhand Paatth reading loads the next Shabad just in
+   * time and flows into it unattended, so after a while what is on screen is far
+   * ahead of that selection -- and "next" would throw the Paatth back to near
+   * where the last click was. The reading advances itself, so there is nothing
+   * left for the arrows to do either.
+   *
+   * Narrower than the deck's own `isInfiniteShabad`, which answers the different
+   * question of whether to keep loading Shabads; the conditions absent here are
+   * the ones this branch has already ruled out.
+   */
+  const isInfiniteReading = akhandpatt && !isMiscSlide && !!activeVerseId;
 
   const loadShabadAndSetVerses = (shabadId, setPane, currentPane, targetPaneId) =>
     banidb
@@ -142,7 +158,7 @@ const ArrowIcon = ({ paneId }) => {
         </div>
       );
     }
-  } else if (activeShabadId && !isSundarGutkaBani && !isCeremonyBani) {
+  } else if (activeShabadId && !isSundarGutkaBani && !isCeremonyBani && !isInfiniteReading) {
     return (
       <>
         <i className="fa fa-arrow-circle-o-left" onClick={navigateVerseLeft}></i>
