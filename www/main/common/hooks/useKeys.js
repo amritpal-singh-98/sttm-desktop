@@ -18,19 +18,19 @@ export const shouldIgnoreShortcut = (event) => {
     return false;
   }
 
+  // Controls that own the whole keyboard while focused, plus the opt-out marker
+  // the Announcement editor already carried.
+  //
+  // A text input is deliberately NOT in this list. The search box is an
+  // `<input type="search">`, and the app's shortcuts are expected to reach it
+  // while the operator is still typing: Enter opens the first result and the
+  // arrows walk the result list. A handler that must not act during text entry
+  // says so itself, by checking whether the search box holds focus.
   if (target.closest('.disable-kb-shortcuts, [contenteditable="true"], textarea, select')) {
     return true;
   }
 
-  if (target.closest('button') && BUTTON_ACTIVATION_KEYS.includes(event.code)) {
-    return true;
-  }
-
-  const input = target.closest('input');
-  // A range input owns the arrow keys natively, but Space is not one of its
-  // controls -- so the autoplay shortcut keeps working while the speed slider has
-  // focus, which is precisely where the operator's hand already is.
-  return input ? input.type !== 'range' || event.code !== 'Space' : false;
+  return target.closest('button') !== null && BUTTON_ACTIVATION_KEYS.includes(event.code);
 };
 
 export const useKeys = (key, shortcutType, cb) => {

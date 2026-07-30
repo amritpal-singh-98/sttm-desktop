@@ -38,14 +38,7 @@ describe('shouldIgnoreShortcut', () => {
     expect(shouldIgnoreShortcut(keydown(null, 'ArrowDown'))).toBe(false);
   });
 
-  describe('text entry', () => {
-    it('suppresses every key while a text input has focus', () => {
-      const $ = mount('<input id="search" type="text" />');
-      ['Space', 'ArrowDown', 'Enter', 'KeyG'].forEach((code) => {
-        expect(shouldIgnoreShortcut(keydown($('#search'), code))).toBe(true);
-      });
-    });
-
+  describe('controls that own the keyboard while focused', () => {
     it('suppresses every key in a textarea, select and contenteditable', () => {
       const $ = mount(
         '<textarea id="t"></textarea><select id="s"></select><div id="c" contenteditable="true"></div>',
@@ -61,17 +54,51 @@ describe('shouldIgnoreShortcut', () => {
     });
   });
 
+  describe('the search box', () => {
+    /**
+     * REGRESSION GUARD, and the reason this suite is phrased as a requirement
+     * rather than as a description of the code.
+     *
+     * A blanket "ignore shortcuts while an input has focus" rule reads as
+     * obviously safe and silently removed most of the app's keyboard: Enter no
+     * longer opened the first result, the arrows no longer walked the results,
+     * and every Ctrl combination died -- all while the operator was typing,
+     * which is most of the time.
+     *
+     * A handler that must not act during text entry is responsible for saying
+     * so itself, by checking whether the search box holds focus. `Launchpad`'s
+     * `handleSpacebar` is the worked example.
+     */
+    const searchBox = () => mount('<input id="q" type="search" class="input-box" />')('#q');
+
+    it('lets the shortcuts through while the operator is typing a query', () => {
+      ['Enter', 'NumpadEnter', 'ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'].forEach(
+        (code) => {
+          expect(shouldIgnoreShortcut(keydown(searchBox(), code))).toBe(false);
+        },
+      );
+    });
+
+    it('lets the Ctrl combinations through', () => {
+      ['KeyG', 'KeyC', 'Digit1', 'Digit6', 'Slash'].forEach((code) => {
+        expect(shouldIgnoreShortcut(keydown(searchBox(), code))).toBe(false);
+      });
+    });
+
+    /**
+     * Space must reach the shortcut layer so `useKeys` still calls
+     * `preventDefault` on it. `InputBox` inserts the character itself; if the
+     * browser were left to insert one too, one keypress would type two spaces.
+     */
+    it('lets Space through, keeping InputBox the only inserter', () => {
+      expect(shouldIgnoreShortcut(keydown(searchBox(), 'Space'))).toBe(false);
+    });
+  });
+
   describe('the speed slider (range input)', () => {
     it('lets Space through so autoplay can be toggled from the slider', () => {
       const $ = mount('<input id="speed" type="range" />');
       expect(shouldIgnoreShortcut(keydown($('#speed'), 'Space'))).toBe(false);
-    });
-
-    it('suppresses the arrow keys, which the range owns natively', () => {
-      const $ = mount('<input id="speed" type="range" />');
-      ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].forEach((code) => {
-        expect(shouldIgnoreShortcut(keydown($('#speed'), code))).toBe(true);
-      });
     });
   });
 
