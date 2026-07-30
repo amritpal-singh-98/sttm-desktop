@@ -59,3 +59,26 @@ export const subPixelTransform = (position) => {
   const fraction = position - wholePixels(position);
   return fraction ? `translateY(${-fraction}px)` : '';
 };
+
+/**
+ * Where the deck actually sits, given both the position we last asked for and
+ * the one the container reports.
+ *
+ * They are normally the same position described twice: `wholePixels` throws away
+ * a fraction on the way in, so the container reads back up to a pixel short of
+ * what we asked for. Anything meant to move the deck *relative to where it is*
+ * has to start from the position we asked for, or it silently re-truncates that
+ * fraction every time -- and unlike a step, which recomputes its position from
+ * scratch each frame, a relative move never gets it back.
+ *
+ * A gap of a whole pixel or more cannot have come from that truncation, so it
+ * means something outside this hook moved the scroll: a native scrollbar drag,
+ * or the container clamping when its content shrank. Then the container is the
+ * one telling the truth and the position we asked for is stale.
+ *
+ * @param {number} requested The position last written, fractions included
+ * @param {number} reported The container's own `scrollTop`
+ * @returns {number} The position to move relative to
+ */
+export const currentScrollTop = (requested, reported) =>
+  Math.abs(requested - reported) < 1 ? requested : reported;

@@ -11,6 +11,7 @@
 const fs = require('fs');
 const path = require('path');
 const {
+  currentScrollTop,
   remoteCorrection,
   wholePixels,
   subPixelTransform,
@@ -159,6 +160,73 @@ describe('the correction gain', () => {
   });
 });
 
+describe('moving the deck relative to where it already is', () => {
+  // A container reports its position back a fraction short of what was asked
+  // for, because `wholePixels` truncates on the way in. `currentScrollTop`
+  // decides which of the two descriptions to move relative to.
+  const paintedBy = (container) => container.requested;
+
+  // A container that only accepts whole pixels, as Chromium's does at 1x.
+  const makeContainer = () => ({
+    requested: 0,
+    reported: 0,
+    scrollTo(position) {
+      this.requested = position;
+      this.reported = wholePixels(position);
+    },
+  });
+
+  it('trusts the position asked for while the container merely truncated it', () => {
+    expect(currentScrollTop(120.75, 120)).toBe(120.75);
+  });
+
+  it('defers to the container once something else has moved it', () => {
+    // A whole pixel of disagreement cannot have come from truncation, so it did
+    // not come from us: a native scrollbar drag, or a clamp when content shrank.
+    expect(currentScrollTop(4000, 1200)).toBe(1200);
+    expect(currentScrollTop(0, 900)).toBe(900);
+  });
+
+  it('holds the reading still while a Shabad inflates above it', () => {
+    // The regression this exists to prevent. An anchor settle compensates a
+    // prepended Shabad growing above the reader by pushing the deck down by the
+    // same amount, frame by frame, until the reflow stops. It measures that
+    // growth from content offsets, which say nothing about the scroll position,
+    // so nothing ever re-measures the position itself: a fraction dropped on one
+    // frame is dropped for good, and the next frame drops another.
+    const container = makeContainer();
+    container.scrollTo(1000);
+    const startedAt = paintedBy(container);
+    const growthPerFrame = 7.3;
+    let compensated = 0;
+
+    for (let frame = 0; frame < 120; frame += 1) {
+      container.scrollTo(
+        currentScrollTop(container.requested, container.reported) + growthPerFrame,
+      );
+      compensated += growthPerFrame;
+    }
+
+    expect(paintedBy(container) - startedAt).toBeCloseTo(compensated, 6);
+  });
+
+  it('would let the reading slide away if it took the truncated position', () => {
+    // The same run, moving relative to what the container reports instead. This
+    // is not a hypothetical: it is what the settle did, and it is why this
+    // function exists. Asserted so the test above cannot pass vacuously.
+    const container = makeContainer();
+    container.scrollTo(1000);
+    const startedAt = paintedBy(container);
+    const growthPerFrame = 7.3;
+
+    for (let frame = 0; frame < 120; frame += 1) {
+      container.scrollTo(container.reported + growthPerFrame);
+    }
+
+    expect(paintedBy(container) - startedAt).toBeLessThan(120 * growthPerFrame - 30);
+  });
+});
+
 describe('who owns the sub-pixel offset', () => {
   const hook = fs.readFileSync(
     path.join(__dirname, '../../../www/main/viewer/akhandpatt/useAkhandpattScroll.js'),
@@ -169,6 +237,16 @@ describe('who owns the sub-pixel offset', () => {
     // A second writer would compete with the scroll for the same transform, and
     // whichever wrote last would decide where the deck appeared to be.
     expect(hook.match(/\.style\.transform\s*=/g)).toHaveLength(2);
+  });
+
+  it('is never re-truncated by a caller working out its own base', () => {
+    // The tests above show what taking the container's `scrollTop` as the base
+    // for a relative move costs; this is what stops one being written. Every
+    // `setScrollTop` caller passes a position worked out from scratch, and the
+    // two that only know how far to move go through `moveScrollTopBy`, which
+    // picks the base once. A caller reaching for `scrollTop` here is reaching
+    // for the truncated one.
+    expect(hook).not.toMatch(/setScrollTop\([^;]*\.scrollTop\s*[+-]/);
   });
 
   it('is cleared for the whole life of the view, not just while it scrolls', () => {

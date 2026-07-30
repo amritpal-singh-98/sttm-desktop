@@ -37,7 +37,12 @@ import {
   VIEWPORT_REPAIR_MAX_MS,
 } from './scroll-config';
 import { readScrollAnchor, resolveAnchorScrollTop } from './scroll-anchor';
-import { remoteCorrection, wholePixels, subPixelTransform } from './scroll-motion';
+import {
+  currentScrollTop,
+  remoteCorrection,
+  wholePixels,
+  subPixelTransform,
+} from './scroll-motion';
 import { traceScroll } from './scroll-debug';
 import { readShabad, readNextShabad, readPrevShabad } from './shabad-feed';
 import {
@@ -330,6 +335,20 @@ export const useAkhandpattScroll = ({
     remoteTargetRef.current = null;
   };
 
+  // Nudge the deck from where it already is, rather than to a position worked out
+  // from scratch. Both callers are correcting for content that changed height
+  // underneath the reader, so all they know is how far it moved -- and the base
+  // they add that to has to be the position last asked for, not the truncated one
+  // the container reports back. `currentScrollTop` is the only place that choice
+  // is made; going through here is what stops a caller making it again, wrongly.
+  const moveScrollTopBy = (delta) => {
+    const container = containerRef.current;
+    if (!container) {
+      return;
+    }
+    setScrollTop(currentScrollTop(scrollTopFloatRef.current, container.scrollTop) + delta);
+  };
+
   // Put the content point the reader was on back on the centre line. Returns
   // whether it could: the anchor's verse may have been pruned, or the deck may
   // not be mounted yet.
@@ -481,7 +500,7 @@ export const useAkhandpattScroll = ({
         align === 'top' ? 0 : (containerRef.current.clientHeight - nodeRect.height) / 2;
       const drift = currentY - desiredY;
       if (Math.abs(drift) > SEEK_SETTLE_TOLERANCE_PX) {
-        setScrollTop(containerRef.current.scrollTop + drift);
+        moveScrollTopBy(drift);
       }
       return true;
     };
@@ -588,7 +607,7 @@ export const useAkhandpattScroll = ({
       if (offsetNow !== null) {
         const growth = offsetNow - lastOffset;
         if (Math.abs(growth) > SUB_PIXEL_EPSILON_PX) {
-          setScrollTop(containerRef.current.scrollTop + growth);
+          moveScrollTopBy(growth);
           if (wheelTargetRef.current !== null) {
             wheelTargetRef.current += growth;
           }
