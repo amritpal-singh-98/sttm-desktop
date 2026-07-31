@@ -28,6 +28,7 @@
  * - Releasing memory behind the reader: `prune`, `pruneBottom`
  * - Holding the reader's place: `anchorComp`, `anchorSettle`
  * - Manual scrolling: `wheelResume`
+ * - A frame that threw and was absorbed: `stepFailed`
  */
 /* eslint-disable no-underscore-dangle */
 
