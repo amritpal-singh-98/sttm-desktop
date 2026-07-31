@@ -92,6 +92,32 @@ describe('readScrollAnchor / resolveAnchorScrollTop', () => {
       expect(readScrollAnchor(deck).verseId).toBe(Number(expected.dataset.verseid));
     }
   });
+
+  it('picks the verse starting on the centre line, not the one ending there', () => {
+    // Every other deck in this file has an odd `clientHeight`, so its centre line
+    // falls on a half pixel and can never coincide with a verse edge. That leaves
+    // the one position where the binary search's comparator actually decides
+    // anything untested: the search either keeps the verse whose top equals the
+    // centre, or steps back to the one above it, and nothing else in this suite
+    // can tell those apart.
+    //
+    // A verse occupies [top, top + height), so a centre line exactly on an edge
+    // belongs to the verse beginning there. Getting this backwards would put the
+    // projection one verse behind the preview, but only at the exact positions
+    // real geometry reaches rarely -- which is the worst kind of wrong.
+    const deck = createDeck({
+      verseIds: VERSE_IDS,
+      verseHeight: 152,
+      clientHeight: 400,
+      scrollTop: 256,
+    });
+    const boundaryVerse = 3;
+    expect(deck.scrollTop + deck.clientHeight / 2).toBe(boundaryVerse * 152);
+
+    const anchor = readScrollAnchor(deck);
+    expect(anchor.verseId).toBe(VERSE_IDS[boundaryVerse]);
+    expect(anchor.fraction).toBeCloseTo(0, 9);
+  });
 });
 
 describe('anchoring across two windows of different geometry', () => {
