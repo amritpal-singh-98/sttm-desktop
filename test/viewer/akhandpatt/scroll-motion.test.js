@@ -227,6 +227,67 @@ describe('moving the deck relative to where it already is', () => {
   });
 });
 
+describe('two loops moving the deck in the same frame', () => {
+  // Several `requestAnimationFrame` loops run at once, and the browser promises
+  // nothing about which of them runs first within a frame. The order is not even
+  // stable across a session: pausing and playing re-registers the scroll step,
+  // which puts it behind loops that were behind it before.
+  //
+  // Two of those loops can write the deck in the same frame. The scroll step
+  // recomputes an absolute position from its own accumulator; the anchor settle
+  // moves the deck relative to wherever it already is. Whether the reading lands
+  // in the same place either way is therefore worth asserting rather than
+  // assuming, and these two runs assert it -- and say what it would cost if it
+  // stopped being true.
+  const FRAMES = 60;
+  const VELOCITY_PER_FRAME = 3.3;
+  const GROWTH_PER_FRAME = 7.3;
+
+  const advanceOverBothLoops = (settleBase, order) => {
+    let requested = 1000;
+    let reported = wholePixels(requested);
+    const startedAt = requested;
+    const write = (position) => {
+      requested = position;
+      reported = wholePixels(position);
+    };
+    const step = () => write(requested + VELOCITY_PER_FRAME);
+    const settle = () => write(settleBase(requested, reported) + GROWTH_PER_FRAME);
+
+    for (let frame = 0; frame < FRAMES; frame += 1) {
+      if (order === 'settle first') {
+        settle();
+        step();
+      } else {
+        step();
+        settle();
+      }
+    }
+    return requested - startedAt;
+  };
+
+  const asked = FRAMES * (VELOCITY_PER_FRAME + GROWTH_PER_FRAME);
+
+  it('lands in the same place whichever of them runs first', () => {
+    expect(advanceOverBothLoops(currentScrollTop, 'settle first')).toBeCloseTo(asked, 6);
+    expect(advanceOverBothLoops(currentScrollTop, 'step first')).toBeCloseTo(asked, 6);
+  });
+
+  it('lost ground in both orders when the settle re-truncated its base', () => {
+    // Worth being exact about, because the loss looked like a race and was not.
+    // Taking the container's truncated position gave up about 35px of the 636px
+    // asked for over these 60 frames, and running the two loops the other way
+    // round moved that by a third of a pixel. The order was never what was wrong.
+    const truncated = (requested, reported) => reported;
+    const settleFirst = advanceOverBothLoops(truncated, 'settle first');
+    const stepFirst = advanceOverBothLoops(truncated, 'step first');
+
+    expect(asked - settleFirst).toBeGreaterThan(30);
+    expect(asked - stepFirst).toBeGreaterThan(30);
+    expect(Math.abs(settleFirst - stepFirst)).toBeLessThan(1);
+  });
+});
+
 describe('who owns the sub-pixel offset', () => {
   const hook = fs.readFileSync(
     path.join(__dirname, '../../../www/main/viewer/akhandpatt/useAkhandpattScroll.js'),
