@@ -13,6 +13,16 @@
  * array, one setter call among several, one more prop. Any of them could be
  * tidied away by someone who has not seen the symptom, and nothing would fail
  * loudly. So the chain is asserted end to end here.
+ *
+ * This suite reads source text, and is the weaker half of a pair. It catches a
+ * link in the chain going missing, and says which link, which is what makes it
+ * worth keeping. It cannot see whether the code it finds actually runs.
+ * `selection-intent.test.js` covers that by driving the real hook and reading
+ * the outcome.
+ *
+ * Measured rather than assumed. Deleting the `forgetReadingPosition()` call
+ * below fails both suites; leaving the call in place but making it unreachable
+ * fails only the behavioural one.
  */
 const fs = require('fs');
 const path = require('path');
@@ -67,6 +77,10 @@ describe('verse selection nonce', () => {
     // wins and the selection is discarded: the deck lands back where it already
     // was, which reads as jumping to the previous Shabad instead of the line
     // that was clicked.
+    //
+    // Four calls to `forgetReadingPosition()` sit at this indentation in the
+    // hook, so the branch is located from its trace call rather than by
+    // searching for the call itself.
     const fromTrace = scrollHook.slice(scrollHook.indexOf("traceScroll('reseedForPrunedVerse'"));
     const reseedBranch = fromTrace.slice(0, fromTrace.indexOf('setSeedNonce'));
 
