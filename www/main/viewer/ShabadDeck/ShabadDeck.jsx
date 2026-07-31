@@ -11,6 +11,7 @@ import SpacingTools from '../Slide/SpacingTools';
 import AutoPlayIcon from '../Slide/AutoPlayIcon';
 import { useAkhandpattScroll } from '../akhandpatt/useAkhandpattScroll';
 import { buildLayoutRevision } from '../akhandpatt/layout-revision';
+import { filterBaniOptions } from './bani-options';
 import { BASE_BANI_OPTIONS } from '../../banidb/constants';
 
 const os = require('os');
@@ -87,6 +88,9 @@ function ShabadDeck() {
   };
 
   const verseRefs = useRef({});
+  const lastBaniOptionsRef = useRef(null);
+  const autoplayToggleRef = useRef(autoplayToggle);
+  autoplayToggleRef.current = autoplayToggle;
 
   // Stable identity so `React.memo(Slide)` isn't defeated: a fresh closure each
   // render made every mounted verse re-render on any ShabadDeck update (e.g. a
@@ -139,30 +143,6 @@ function ShabadDeck() {
     Gurmukhi: '',
     Visraam: '',
   });
-
-  const getFilteredBaniOptions = () => {
-    if (!activeVerse.length) return BASE_BANI_OPTIONS;
-
-    try {
-      const translations = JSON.parse(activeVerse[0].Translations);
-
-      const visibilityMap = {
-        'teeka-punjabi': translations?.pu?.[teekaSource]?.length,
-        'translation-english': translations?.en?.[translationEnglishSource]?.length,
-        'translation-hindi': translations?.hi?.ss?.length,
-        'translation-spanish': translations?.es?.sn?.length,
-        'transliteration-english': true,
-        'transliteration-hindi': true,
-      };
-
-      return BASE_BANI_OPTIONS.map((group) => ({
-        ...group,
-        options: group.options.filter((option) => visibilityMap[option.id]),
-      }));
-    } catch (error) {
-      return BASE_BANI_OPTIONS;
-    }
-  };
 
   const classNames = (...classes) => classes.filter(Boolean).join(' ');
 
@@ -275,6 +255,25 @@ function ShabadDeck() {
     pane3,
   ]);
 
+  // The slide view already stops autoplay when it runs out of verses
+  // (`useSlides`); a continuous reading does the same when it runs out of
+  // Gurbani, so the control returns to "start" rather than claiming to be
+  // playing while nothing moves. Both windows detect the end, within a line of
+  // each other; the second one to notice finds the setting already off.
+  const handleReadingEnded = useCallback(() => {
+    if (!autoplayToggleRef.current) {
+      return;
+    }
+    global.platform.ipc.send(
+      'update-global-setting',
+      JSON.stringify({
+        actionName: 'setAutoplayToggle',
+        payload: false,
+        settingType: 'userSettings',
+      }),
+    );
+  }, []);
+
   const { isSeeding } = useAkhandpattScroll({
     containerRef: deckRef,
     contentRef: deckContentRef,
@@ -290,6 +289,7 @@ function ShabadDeck() {
     liveFeed,
     activeVerse,
     setActiveVerse,
+    onReadingEnded: handleReadingEnded,
     layoutRevision,
   });
 
@@ -301,18 +301,36 @@ function ShabadDeck() {
     }
   }, [isMiscSlide]);
 
+  // The menu depends only on the first verse's translations and the two source
+  // settings -- not on the array holding it. A continuous reading replaces that
+  // array every time it grows or prunes, which under the old dependency meant
+  // re-parsing the translations and broadcasting to the navigator thousands of
+  // times per reading, from both the preview and the presentation window.
+  const baniOptionsVerse = activeVerse[0];
+  const baniOptions = useMemo(
+    () => filterBaniOptions(baniOptionsVerse, teekaSource, translationEnglishSource),
+    [baniOptionsVerse, teekaSource, translationEnglishSource],
+  );
+
   useEffect(() => {
-    const updatedOptions = getFilteredBaniOptions().filter((option) => option.options.length);
-    setFilteredBaniOptions(updatedOptions);
+    // Neighbouring Shabads usually carry the same set of translations, so even
+    // a genuine change of verse mostly leaves the menu identical. Comparing the
+    // result keeps the navigator store still in that case too.
+    const serialised = JSON.stringify(baniOptions);
+    if (serialised === lastBaniOptionsRef.current) {
+      return;
+    }
+    lastBaniOptionsRef.current = serialised;
+    setFilteredBaniOptions(baniOptions);
     global.platform.ipc.send(
       'update-global-setting',
       JSON.stringify({
         actionName: `setFilteredBaniOptions`,
-        payload: updatedOptions,
+        payload: baniOptions,
         settingType: 'navigator',
       }),
     );
-  }, [activeVerse, setFilteredBaniOptions]);
+  }, [baniOptions, setFilteredBaniOptions]);
 
   // Memoise the rendered Slide list so an unrelated userSettings change (most
   // often a speed-slider tick, which round-trips back as `update-viewer-setting`

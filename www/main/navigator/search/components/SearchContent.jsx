@@ -191,10 +191,14 @@ const SearchContent = () => {
     }
   }, [filteredShabads]);
 
-  ipcRenderer.on('database-progress', (data) => {
-    const { percent } = JSON.parse(data);
-    setDatabaseProgress(percent);
-  });
+  useEffect(() => {
+    const onDatabaseProgress = (data) => {
+      const { percent } = JSON.parse(data);
+      setDatabaseProgress(percent);
+    };
+    ipcRenderer.on('database-progress', onDatabaseProgress);
+    return () => ipcRenderer.removeListener('database-progress', onDatabaseProgress);
+  }, []);
 
   useEffect(() => {
     const timeoutId = setTimeout(() => {

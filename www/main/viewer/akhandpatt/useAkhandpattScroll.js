@@ -140,6 +140,7 @@ const MAX_SEED_ATTEMPTS = 25;
  * @param {boolean} params.liveFeed Whether the overlay feed is live
  * @param {object[]} params.activeVerse The verses currently rendered by the deck
  * @param {(verses: object[]) => void} params.setActiveVerse Setter the hook uses to grow/prune the window
+ * @param {() => void} params.onReadingEnded Called once when a continuous reading runs out of Gurbani
  * @param {string} params.layoutRevision Changes whenever a caller-owned setting reflows the deck
  */
 export const useAkhandpattScroll = ({
@@ -157,6 +158,7 @@ export const useAkhandpattScroll = ({
   liveFeed,
   activeVerse,
   setActiveVerse,
+  onReadingEnded = () => {},
   layoutRevision,
 }) => {
   const modelRef = useRef(null);
@@ -177,6 +179,12 @@ export const useAkhandpattScroll = ({
   const readingGenerationRef = useRef(0);
   const loadingRef = useRef(false);
   const endedRef = useRef(false);
+  // Latches once the scroll comes to rest at the end of a reading, so the deck
+  // is told exactly once. It clears itself: any growth below the current
+  // position means the scroll is no longer at the bottom.
+  const reachedEndRef = useRef(false);
+  const onReadingEndedRef = useRef(onReadingEnded);
+  onReadingEndedRef.current = onReadingEnded;
   // Mirrors of `loadingRef`/`endedRef` for the backward (top) direction, so a
   // forward load can't block a backward one and reaching the start of the Granth
   // is tracked independently of reaching its end.
@@ -255,7 +263,13 @@ export const useAkhandpattScroll = ({
   // Timestamp of the most recent scroll anchor received from the operator's
   // preview. Its freshness is what makes this window a follower -- see
   // `REMOTE_SYNC_STALE_MS` -- so no explicit role has to be plumbed through.
-  const remoteAnchorAtRef = useRef(0);
+  //
+  // "Never received one" has to be infinitely stale rather than zero, because
+  // this clock counts from the moment the document loaded: with zero, every
+  // window would believe it was following for its own first second, swallowing
+  // wheel gestures and withholding its anchor during exactly the period an
+  // operator is most likely to be setting the reading up.
+  const remoteAnchorAtRef = useRef(Number.NEGATIVE_INFINITY);
   // True while another window is telling this one where to scroll. Inferred
   // rather than plumbed, so a window whose source goes away reverts to
   // scrolling under its own steam instead of freezing.
@@ -1302,6 +1316,25 @@ export const useAkhandpattScroll = ({
         writeScrollPosition(next);
       }
 
+      // A reading that has run out of Gurbani stops moving, and nothing else on
+      // screen changes -- indistinguishable from a hang, which is the failure
+      // this whole view exists to avoid. Tell the deck once so it can put the
+      // control back to "start", the same way the slide view does when it
+      // reaches the last verse. The latch clears on its own as soon as anything
+      // is loaded below, because the scroll is then no longer at the bottom.
+      // Only a continuous reading can reach this: `endedRef` is latched by the
+      // forward loader, which finite content never runs.
+      const atBottom = scrollTopFloatRef.current >= maxScrollTop - 1;
+      if (endedRef.current && atBottom) {
+        if (!reachedEndRef.current) {
+          reachedEndRef.current = true;
+          traceScroll('readingEnded', { scrollTop: Math.round(maxScrollTop) });
+          onReadingEndedRef.current();
+        }
+      } else {
+        reachedEndRef.current = false;
+      }
+
       sinceCentre += deltaSeconds;
       if (sinceCentre >= CENTER_SAMPLE_INTERVAL) {
         sinceCentre = 0;
@@ -1548,7 +1581,7 @@ export const useAkhandpattScroll = ({
     return () => {
       ipcRenderer.removeListener('akhandpatt-scroll-sync', onRemoteAnchor);
       cancelAnimationFrame(rafId);
-      remoteAnchorAtRef.current = 0;
+      remoteAnchorAtRef.current = Number.NEGATIVE_INFINITY;
     };
   }, [akhandpatt]);
 
@@ -1575,13 +1608,16 @@ export const useAkhandpattScroll = ({
       return undefined;
     }
 
+    // Advances the glide by one frame. Returns whether the gesture is still
+    // running, so that `glideFrame` below is the only place that owns the frame
+    // handle -- there is then exactly one path that arms it and one that clears
+    // it, whether the glide finishes normally or throws.
     const glide = () => {
       // The gesture settling (or the view tearing down) hands scroll ownership
       // back to the autoscroll; abandon the glide so the two never fight.
       if (!containerRef.current || wheelTargetRef.current === null || !manualScrollRef.current) {
-        wheelRafRef.current = null;
         wheelTargetRef.current = null;
-        return;
+        return false;
       }
       // Ease towards the target off the sub-pixel float accumulator, not the
       // browser-snapped integer `scrollTop`. Reading the integer back each frame
@@ -1594,9 +1630,8 @@ export const useAkhandpattScroll = ({
       if (absDiff < SUB_PIXEL_EPSILON_PX) {
         setScrollTop(wheelTargetRef.current);
         wheelTargetRef.current = null;
-        wheelRafRef.current = null;
         syncOverlayToCentre(true);
-        return;
+        return false;
       }
       // Ease toward the target, but clamp the per-frame velocity between a floor
       // and a cap so the glide keeps a uniform pace. A plain ease-out spikes as a
@@ -1632,7 +1667,23 @@ export const useAkhandpattScroll = ({
           pruneBottomShabad();
         }
       }
-      wheelRafRef.current = requestAnimationFrame(glide);
+      return true;
+    };
+
+    // Runs one glide frame and owns the frame handle for it. A throw anywhere in
+    // the glide would otherwise leave the handle set and the target non-null, and
+    // `onWheel` only starts a glide when both are clear -- so the wheel would be
+    // dead for the rest of the session, with no way back short of restarting the
+    // app. Abandoning the gesture instead lets the very next notch start a fresh
+    // glide.
+    const glideFrame = () => {
+      try {
+        wheelRafRef.current = glide() ? requestAnimationFrame(glideFrame) : null;
+      } catch (error) {
+        wheelRafRef.current = null;
+        wheelTargetRef.current = null;
+        traceScroll('glideFailed', { message: error && error.message });
+      }
     };
 
     const onWheel = (event) => {
@@ -1691,7 +1742,7 @@ export const useAkhandpattScroll = ({
         }
       }
       if (wheelRafRef.current === null) {
-        wheelRafRef.current = requestAnimationFrame(glide);
+        wheelRafRef.current = requestAnimationFrame(glideFrame);
       }
     };
     container.addEventListener('wheel', onWheel, { passive: false });

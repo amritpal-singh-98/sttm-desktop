@@ -66,19 +66,28 @@ const ViewerApp = () => {
       }),
   );
 
-  ipcRenderer.on('search-cast', (event, pos) => {
-    requestSession();
-    appendMessage(event);
-    appendMessage(pos);
-  });
+  // Registered once for the window's lifetime. A listener added in the render
+  // body would be added again on every render and never removed.
+  React.useEffect(() => {
+    const onSearchCast = (event, pos) => {
+      requestSession();
+      appendMessage(event);
+      appendMessage(pos);
+    };
+    const onStopCast = () => stopApp();
+    const onCastVerse = () => castToReceiver();
 
-  ipcRenderer.on('stop-cast', () => {
-    stopApp();
-  });
+    ipcRenderer.on('search-cast', onSearchCast);
+    ipcRenderer.on('stop-cast', onStopCast);
+    ipcRenderer.on('cast-verse', onCastVerse);
 
-  ipcRenderer.on('cast-verse', () => {
-    castToReceiver();
-  });
+    return () => {
+      ipcRenderer.removeListener('search-cast', onSearchCast);
+      ipcRenderer.removeListener('stop-cast', onStopCast);
+      ipcRenderer.removeListener('cast-verse', onCastVerse);
+    };
+  }, []);
+
   return (
     <ErrorBoundary label="viewer">
       <StoreProvider store={ViewerState}>
