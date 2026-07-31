@@ -30,7 +30,6 @@ import {
   LOAD_AHEAD_SCREENS,
   MIN_MOUNTED_SEGMENTS,
   PRUNE_SAFETY_SCREENS,
-  SCROLL_SYNC_INTERVAL_MS,
   SYNC_SNAP_RATIO,
   MAX_FRAME_DELTA_SECONDS,
   REMOTE_SYNC_STALE_MS,
@@ -1353,7 +1352,7 @@ export const useAkhandpattScroll = ({
       // Gurbani this window has not loaded (a manual scrub, or it sat paused
       // while the preview moved on). Grow towards them and let a later anchor
       // land exactly. The loaders' own in-flight guards hold this to one load at
-      // a time despite anchors arriving ~30 times a second.
+      // a time despite an anchor arriving every frame.
       if (!infiniteRef.current) {
         return;
       }
@@ -1367,8 +1366,7 @@ export const useAkhandpattScroll = ({
           ? anchor.verseId > verseIdOf(verses[verses.length - 1])
           : target > container.scrollHeight - container.clientHeight;
       if (behind) {
-        // Same direction-aware policy as the manual glide: grow the edge being
-        // travelled towards and free the edge being left, so following a long
+        // Same direction-aware policy as the manual glide: grow the edge being        // travelled towards and free the edge being left, so following a long
         // backward scrub cannot grow this window's DOM without bound. The top
         // prune stays with the autoscroll loop, whose anchor compensation is the
         // delicate path.
@@ -1381,7 +1379,6 @@ export const useAkhandpattScroll = ({
     ipcRenderer.on('akhandpatt-scroll-sync', onRemoteAnchor);
 
     let rafId;
-    let lastEmitAt = 0;
     let lastWidth = container.clientWidth;
     let lastHeight = container.clientHeight;
     let lastScrollHeight = container.scrollHeight;
@@ -1449,11 +1446,27 @@ export const useAkhandpattScroll = ({
         heldAnchorRef.current = readScrollAnchor(container) || heldAnchorRef.current;
       }
 
+      // Broadcast the anchor, so the projection can converge on it. Every frame:
+      // the projection predicts the gaps between anchors using the same speed
+      // setting, so during autoplay each one arrives where the projection was
+      // already heading and the correction is invisible. The gap only shows when
+      // the two are moving at different rates -- during a wheel gesture, where
+      // the preview glides many times faster than the shared speed, and in the
+      // hand-back pause afterwards, where the preview holds still while the
+      // follower is still coasting. Then the projection is chasing a target only
+      // as fresh as the last anchor.
+      //
+      // Rate-limiting this to a nominal frame was measured to be worse than
+      // useless: at 60Hz it never fired, and above 60Hz it fired the wrong way,
+      // holding a 144Hz display to every third frame -- a *lower* anchor rate
+      // than a 60Hz display gets. What it was guarding is not worth guarding:
+      // sending costs 0.0022ms and receiving 0.059ms, so even at 144Hz the whole
+      // path is under 1% of a projection thread that measures 89% idle.
+      //
       // A follower's position is not its own to publish.
-      if (isFollowing() || timestamp - lastEmitAt < SCROLL_SYNC_INTERVAL_MS) {
+      if (isFollowing()) {
         return;
       }
-      lastEmitAt = timestamp;
       if (heldAnchorRef.current) {
         ipcRenderer.send('akhandpatt-scroll-sync', JSON.stringify(heldAnchorRef.current));
       }

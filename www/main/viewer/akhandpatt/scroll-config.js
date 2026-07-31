@@ -78,27 +78,6 @@ export const CENTER_SAMPLE_INTERVAL = 0.25;
 export const JIT_SAMPLE_INTERVAL = 0.2;
 
 /**
- * Minimum gap (ms) between scroll-position broadcasts to the external display.
- *
- * The external display mirrors the operator's preview by converging on the
- * preview's content anchor (see `SYNC_CORRECTION_GAIN`), and predicts the gaps
- * between broadcasts using the same speed setting -- so during autoplay each
- * arriving anchor is already where the projection is heading and the correction
- * is invisible. The gap only shows when the two are moving at different rates:
- * during a manual wheel gesture, where the preview glides many times faster
- * than the shared speed, and in the hand-back pause afterwards, where the
- * preview holds still while the follower is still coasting. In both cases the
- * projection is chasing a target that is only as fresh as the last broadcast,
- * so the interval -- not the frame rate -- is what the eye sees.
- *
- * One frame at 60Hz. A per-frame anchor costs a couple of dozen bytes and a
- * handful of layout reads the loop is making anyway, which is nothing next to
- * rendering the deck, and it buys motion that is smooth by construction under
- * every gesture rather than only during autoplay.
- */
-export const SCROLL_SYNC_INTERVAL_MS = 16;
-
-/**
  * How much of its remaining error a follower closes each frame.
  *
  * A follower is not told where to be; it runs its own copy of the same motion

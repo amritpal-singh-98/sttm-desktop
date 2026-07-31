@@ -8,7 +8,6 @@ import {
   WHEEL_LINE_HEIGHT_PX,
   WHEEL_GLIDE_MIN_STEP_PX,
   WHEEL_GLIDE_MAX_STEP_PX,
-  SCROLL_SYNC_INTERVAL_MS,
   MAX_FRAME_DELTA_SECONDS,
   SYNC_SNAP_RATIO,
   REMOTE_SYNC_STALE_MS,
@@ -114,15 +113,6 @@ describe('normalizeWheelDeltaY', () => {
 });
 
 describe('timing constants', () => {
-  it('broadcasts the scroll anchor at least once per frame', () => {
-    // During a wheel gesture and the hand-back pause the preview and projection
-    // move at different rates, so the projection is chasing a target only as
-    // fresh as the last broadcast -- the interval, not the frame rate, is what
-    // the eye sees. Raising this back to one broadcast every other frame
-    // reintroduces visible stepping.
-    expect(SCROLL_SYNC_INTERVAL_MS).toBeLessThanOrEqual(1000 / 60);
-  });
-
   it('integrates at most a few frames of elapsed time in one step', () => {
     // The loop advances by velocity x elapsed, so an unbounded elapsed turns any
     // hitch outside our control -- a collection, a compositor stall, the
@@ -142,9 +132,14 @@ describe('timing constants', () => {
   });
 
   it('treats an anchor as stale only well after several missed broadcasts', () => {
-    // Follower mode is inferred from anchor freshness. Too tight and a single
-    // dropped frame flips the projection into scrolling autonomously mid-Paatth.
-    expect(REMOTE_SYNC_STALE_MS).toBeGreaterThan(SCROLL_SYNC_INTERVAL_MS * 10);
+    // Follower mode is inferred from anchor freshness, and anchors are broadcast
+    // every frame, so this window has to outlast the longest gap between frames
+    // that can happen while the leader is still broadcasting. `MAX_FRAME_DELTA`
+    // is where the code already draws that line: beyond it a gap is treated as a
+    // stall rather than motion. Too tight and one stall flips the projection
+    // into scrolling autonomously mid-Paatth, which is two writers on the same
+    // scroll position.
+    expect(REMOTE_SYNC_STALE_MS).toBeGreaterThan(MAX_FRAME_DELTA_SECONDS * 1000 * 10);
   });
 
   it('caps the viewport repair well below the seek settle', () => {
