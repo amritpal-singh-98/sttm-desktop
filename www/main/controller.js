@@ -434,6 +434,12 @@ global.platform.ipc.on('next-ang', (event, arg) => {
   global.core.search.loadAng(PageNo, SourceID);
 });
 
+// Casting deliberately leaves the `akhandpatt` setting alone. It is persisted, so
+// turning it off here would mutate a saved preference that has to be handed back
+// afterwards -- and `cast-session-stopped` does not fire when the app quits, so
+// quitting mid-cast would strand the operator out of Akhand Paatth across
+// restarts. Suppressing the view without touching the setting is the right shape;
+// see `akhandpattView` in `ShabadDeck`.
 global.platform.ipc.on('cast-session-active', () => {
   menuCast.items[0].visible = false;
   menuCast.items[1].visible = true;
@@ -442,12 +448,6 @@ global.platform.ipc.on('cast-session-active', () => {
   checkPresenterView();
   updateViewerScale();
 
-  store.set('userPrefs.slide-layout.display-options.akhandpaatt', false);
-  store.set('userPrefs.slide-layout.display-options.disable-akhandpaatt', true);
-  if (global.webview) global.webview.send('clear-apv');
-  global.platform.ipc.send('clear-apv');
-
-  document.body.classList.remove('akhandpaatt');
   global.core.platformMethod('updateSettings');
   analytics.trackEvent({
     category: 'chromecast',
@@ -457,7 +457,7 @@ global.platform.ipc.on('cast-session-active', () => {
 global.platform.ipc.on('cast-session-stopped', () => {
   menuCast.items[1].visible = false;
   menuCast.items[0].visible = true;
-  store.set('userPrefs.slide-layout.display-options.disable-akhandpaatt', false);
+
   analytics.trackEvent({
     category: 'chromecast',
     action: 'stop',

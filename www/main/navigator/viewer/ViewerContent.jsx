@@ -1,6 +1,8 @@
 import React, { useEffect, useRef } from 'react';
 import { ipcRenderer } from 'electron';
 
+import { syncViewerSettings } from '../../common/store/GlobalState';
+
 const ViewerContent = () => {
   const webviewRef = useRef(null);
 
@@ -8,7 +10,9 @@ const ViewerContent = () => {
     const handleDomReady = () => {
       ipcRenderer.send('enable-wc-webview', webviewRef.current.getWebContentsId());
       global.webview = webviewRef.current;
-      global.webview.send('update-settings');
+      // The deck starts from the built-in layout defaults, so bring it up to the
+      // settings already in force before the operator sees it.
+      syncViewerSettings();
     };
 
     const webviewElement = webviewRef.current;
@@ -34,7 +38,11 @@ const ViewerContent = () => {
         /* eslint-disable react/no-unknown-property */
         nodeintegration="true"
         nodeintegrationinsubframes="true"
-        webpreferences="contextIsolation=no"
+        /* backgroundThrottling is not inherited from the embedder: the guest keeps its
+           own preferences, and without this the Akhand Paatth preview -- which is the
+           master of the scroll-sync -- stops rendering whenever the main window is
+           occluded. See the matching comment on the main window in app.js. */
+        webpreferences="contextIsolation=no,backgroundThrottling=no"
       />
     </div>
   );
