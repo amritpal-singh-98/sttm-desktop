@@ -442,12 +442,6 @@ global.platform.ipc.on('cast-session-active', () => {
   checkPresenterView();
   updateViewerScale();
 
-  store.set('userPrefs.slide-layout.display-options.akhandpaatt', false);
-  store.set('userPrefs.slide-layout.display-options.disable-akhandpaatt', true);
-  if (global.webview) global.webview.send('clear-apv');
-  global.platform.ipc.send('clear-apv');
-
-  document.body.classList.remove('akhandpaatt');
   global.core.platformMethod('updateSettings');
   analytics.trackEvent({
     category: 'chromecast',
@@ -457,7 +451,7 @@ global.platform.ipc.on('cast-session-active', () => {
 global.platform.ipc.on('cast-session-stopped', () => {
   menuCast.items[1].visible = false;
   menuCast.items[0].visible = true;
-  store.set('userPrefs.slide-layout.display-options.disable-akhandpaatt', false);
+
   analytics.trackEvent({
     category: 'chromecast',
     action: 'stop',

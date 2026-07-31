@@ -56,6 +56,7 @@ export const ShabadText = ({
     activePaneId,
     shortcuts,
     lineNumber,
+    verseSelectionNonce,
   } = useStoreState((state) => state.navigator);
 
   const { baniLength, liveFeed, autoplayDelay, autoplayToggle, intelligentSpacebar, akhandpatt } =
@@ -72,6 +73,7 @@ export const ShabadText = ({
     setCeremonyId,
     setIsCeremonyBani,
     setIsSundarGutkaBani,
+    setVerseSelectionNonce,
     savedCrossPlatformId,
   } = useStoreActions((actions) => actions.navigator);
 
@@ -83,6 +85,12 @@ export const ShabadText = ({
     if (newTraversedVerse === FLOWER_VERSE_ID) {
       return;
     }
+    // Every deliberate move to a line funnels through here, so this is where we
+    // record that one happened. `activeVerseId` alone cannot carry that: picking
+    // the line that is already active leaves it unchanged, and Akhand Paatth --
+    // where the deck scrolls away from the active line without reselecting it --
+    // then has no way to tell "go back to that line" from "nothing happened".
+    setVerseSelectionNonce(verseSelectionNonce + 1);
     if (activePaneId !== currentPane) {
       setActivePaneId(currentPane);
     }
@@ -189,14 +197,18 @@ export const ShabadText = ({
   }, [savedCrossPlatformId]);
 
   useEffect(() => {
-    const overlayVerse = filterOverlayVerseItems(rawVerses, activeVerseId);
-    ipcRenderer.send(
-      'show-line',
-      JSON.stringify({
-        Line: overlayVerse,
-        live: liveFeed,
-      }),
-    );
+    // In Akhand Paatth view the deck emits `show-line` for the centred verse as
+    // it scrolls; emitting here too would fight it, so let the deck own overlay.
+    if (!akhandpatt) {
+      const overlayVerse = filterOverlayVerseItems(rawVerses, activeVerseId);
+      ipcRenderer.send(
+        'show-line',
+        JSON.stringify({
+          Line: overlayVerse,
+          live: liveFeed,
+        }),
+      );
+    }
     if (
       (isCeremonyBani && ceremonyId === paneAttributes.activeShabad) ||
       (isSundarGutkaBani && sundarGutkaBaniId === paneAttributes.activeShabad) ||
@@ -303,7 +315,9 @@ export const ShabadText = ({
   useEffect(() => {
     const milisecondsDelay = parseInt(autoplayDelay, 10) * 1000;
     const interval = setInterval(() => {
-      if (autoplayToggle) {
+      // In Akhand Paatth view autoplayToggle drives the continuous scroll
+      // (owned by ShabadDeck), so it must not also step verses here.
+      if (autoplayToggle && !akhandpatt) {
         setShortcuts({
           ...shortcuts,
           nextVerse: true,
@@ -313,7 +327,7 @@ export const ShabadText = ({
     return () => {
       clearInterval(interval);
     };
-  }, [autoplayToggle, autoplayDelay]);
+  }, [autoplayToggle, autoplayDelay, akhandpatt]);
 
   return (
     <div className="shabad-list">
