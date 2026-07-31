@@ -44,6 +44,20 @@ const NATIVE_KEY_OWNERS = [
     selector: TEXT_ENTRY,
     keys: ['Space'],
   },
+  {
+    // A checkbox or radio is toggled by Space, which is the only way to operate
+    // one from the keyboard. Every switch in Settings is one of these, including
+    // the Akhand Paatth toggle itself.
+    //
+    // Not the arrows. They do move between the radios of a group natively, but
+    // these controls keep DOM focus after a mouse click just as a button does,
+    // so claiming the arrows would disable arrow-key line navigation until focus
+    // happened to move on. No radio in this app is reachable anyway -- each one
+    // is `display: none` behind a styled label -- so the trade would cost line
+    // navigation for nothing. Revisit if a radio group is ever exposed directly.
+    selector: 'input[type="checkbox"], input[type="radio"]',
+    keys: ['Space'],
+  },
 ];
 
 export const shouldIgnoreShortcut = (event) => {

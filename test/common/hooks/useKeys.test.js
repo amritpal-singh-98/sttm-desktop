@@ -23,6 +23,7 @@ const React = require('react');
 const { createRoot } = require('react-dom/client');
 const PropTypes = require('prop-types');
 const { shouldIgnoreShortcut, useKeys } = require('../../../www/main/common/hooks/useKeys');
+const Switch = require('../../../www/main/common/sttm-ui/switch/Switch').default;
 
 // `act` moved from `react-dom/test-utils` to `react` in 18.3. Support both, so
 // the suite neither warns today nor breaks when the pin moves.
@@ -179,6 +180,48 @@ describe('shouldIgnoreShortcut', () => {
       expect(shouldIgnoreShortcut(keydown($('#label'), 'ArrowDown'))).toBe(false);
     });
   });
+
+  describe('a checkbox or radio', () => {
+    /**
+     * REGRESSION GUARD. Space is the only way to operate one of these from the
+     * keyboard, and `useKeys` cancels the browser default for Space on every
+     * keydown it does not withhold. Because the navigator binds Space for the
+     * intelligent spacebar, focusing any switch in Settings and pressing Space
+     * advanced the slide instead of toggling the switch -- including on the
+     * Akhand Paatth toggle, which is itself one of these controls.
+     *
+     * Measured against the running app before this entry existed: with Settings
+     * open there are 24 checkbox and radio inputs in the navigator, 16 of them
+     * visible, and Space moved none of them.
+     */
+    const controls = () =>
+      mount('<input id="c" type="checkbox" /><input id="r" type="radio" name="g" />');
+
+    it('keeps the space bar, which is what toggles it', () => {
+      const $ = controls();
+      expect(shouldIgnoreShortcut(keydown($('#c'), 'Space'))).toBe(true);
+      expect(shouldIgnoreShortcut(keydown($('#r'), 'Space'))).toBe(true);
+    });
+
+    /**
+     * The counterpart to the button rule: these keep DOM focus after a mouse
+     * click, so claiming the arrows would kill arrow-key line navigation for as
+     * long as the operator happened to leave a switch focused.
+     */
+    it('still allows arrow-key navigation', () => {
+      const $ = controls();
+      ['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'].forEach((code) => {
+        expect(shouldIgnoreShortcut(keydown($('#c'), code))).toBe(false);
+        expect(shouldIgnoreShortcut(keydown($('#r'), code))).toBe(false);
+      });
+    });
+
+    it('does not withhold Space from other input types', () => {
+      const $ = mount('<input id="n" type="number" /><input id="d" type="date" />');
+      expect(shouldIgnoreShortcut(keydown($('#n'), 'Space'))).toBe(false);
+      expect(shouldIgnoreShortcut(keydown($('#d'), 'Space'))).toBe(false);
+    });
+  });
 });
 
 describe('useKeys', () => {
@@ -236,6 +279,32 @@ describe('useKeys', () => {
     bind('ArrowDown');
     document.body.insertAdjacentHTML('afterbegin', '<input id="speed" type="range" />');
     expect(press(document.querySelector('#speed'), 'ArrowDown')).toBe(true);
+  });
+
+  /**
+   * Mounting the real `Switch`, not hand-written markup, because the defect this
+   * guards was invisible to markup written by the test: it depended on what the
+   * component actually renders. `Switch` puts a genuine checkbox behind a styled
+   * label and moves it off-screen, which leaves it focusable -- so the operator
+   * can tab to it, and Space has to reach it.
+   */
+  it('leaves the space bar alone on a settings switch', () => {
+    bind('Space');
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const switchRoot = createRoot(host);
+    act(() =>
+      switchRoot.render(
+        React.createElement(Switch, { controlId: 'akhandpatt', onToggle: () => {} }),
+      ),
+    );
+
+    const input = host.querySelector('input[type="checkbox"]');
+    expect(input).not.toBeNull();
+    expect(press(input, 'Space')).toBe(true);
+
+    act(() => switchRoot.unmount());
+    host.remove();
   });
 
   /**
