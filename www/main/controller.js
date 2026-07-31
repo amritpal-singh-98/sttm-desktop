@@ -438,8 +438,12 @@ global.platform.ipc.on('next-ang', (event, arg) => {
 // turning it off here would mutate a saved preference that has to be handed back
 // afterwards -- and `cast-session-stopped` does not fire when the app quits, so
 // quitting mid-cast would strand the operator out of Akhand Paatth across
-// restarts. Suppressing the view without touching the setting is the right shape;
-// see `akhandpattView` in `ShabadDeck`.
+// restarts.
+//
+// The consequence is a known limitation, unchanged by the continuous scroll and
+// present in Akhand Paatth view since it was introduced: `Slide` sends
+// `cast-to-receiver` only for slide view, so a Chromecast receiver shows the deck
+// as it stood when the session started and does not follow it afterwards.
 global.platform.ipc.on('cast-session-active', () => {
   menuCast.items[0].visible = false;
   menuCast.items[1].visible = true;

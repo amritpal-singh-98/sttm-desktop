@@ -228,3 +228,21 @@ export const MIN_MOUNTED_SEGMENTS = 3;
  * impossible by arithmetic rather than by which caller happens to run when.
  */
 export const PRUNE_SAFETY_SCREENS = 2;
+
+/**
+ * How a seed that the database will not answer keeps trying.
+ *
+ * A cold first `Realm.open` in the viewer renderer can briefly reject, or return
+ * no rows, before the database is ready. That resolves in milliseconds, so the
+ * first attempts come quickly.
+ *
+ * Once those are spent the cause is more likely to be a real fault -- a locked
+ * file, or one on a mount that has gone away -- which will not clear in a few
+ * hundred milliseconds. The retry drops to a heartbeat and keeps going. Giving up
+ * would leave the deck showing nothing, or the previous reading's Gurbani,
+ * motionless and with nothing to say why: a stopped reading that looks like a
+ * running one, which is the one failure this view exists to prevent.
+ */
+export const SEED_RETRY_DELAY_MS = 300;
+export const SEED_SLOW_RETRY_DELAY_MS = 3000;
+export const SEED_FAST_ATTEMPTS = 25;

@@ -274,7 +274,7 @@ function ShabadDeck() {
     );
   }, []);
 
-  const { isSeeding } = useAkhandpattScroll({
+  const { seedState } = useAkhandpattScroll({
     containerRef: deckRef,
     contentRef: deckContentRef,
     verseRefs,
@@ -357,6 +357,14 @@ function ShabadDeck() {
     [activeVerse, nextVerse, isMiscSlide, akhandpattView, updateVerseRef],
   );
 
+  // A quick reseed leaves the previous Gurbani on screen rather than flashing to
+  // black for a few milliseconds. Once the seed has stalled, though, that Gurbani
+  // belongs to a reading the operator has already left, so cover it and say the
+  // deck is still working.
+  const showSeedLoader =
+    akhandpattView &&
+    (seedState === 'stalled' || (seedState === 'loading' && !activeVerse.length));
+
   return (
     <>
       {activeVerse.length && akhandpattView ? (
@@ -416,7 +424,7 @@ function ShabadDeck() {
             />
           )}
         </div>
-        {akhandpattView && isSeeding && !activeVerse.length && (
+        {showSeedLoader && (
           <div className="akhandpatt-loading" aria-live="polite">
             <div className="sttm-loader" />
           </div>

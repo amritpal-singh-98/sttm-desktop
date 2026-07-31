@@ -34,6 +34,9 @@ import {
   MAX_FRAME_DELTA_SECONDS,
   REMOTE_SYNC_STALE_MS,
   VIEWPORT_REPAIR_MAX_MS,
+  SEED_RETRY_DELAY_MS,
+  SEED_SLOW_RETRY_DELAY_MS,
+  SEED_FAST_ATTEMPTS,
 } from './scroll-config';
 import { readScrollAnchor, resolveAnchorScrollTop } from './scroll-anchor';
 import {
@@ -75,13 +78,6 @@ const measureAverageVerseHeight = (container) => {
   const span = last.offsetTop + last.offsetHeight - first.offsetTop;
   return span > 0 ? span / verses.length : null;
 };
-
-// A cold first `Realm.open` in the viewer renderer can briefly reject (or yield
-// no rows) before the database is ready. Rather than leaving the reader staring
-// at a blank deck, retry the seed a bounded number of times and surface a
-// loading state in the meantime.
-const SEED_RETRY_DELAY_MS = 300;
-const MAX_SEED_ATTEMPTS = 25;
 
 /**
  * Drives the continuous ("teleprompter") vertical auto-scroll used by Akhand
@@ -253,13 +249,20 @@ export const useAkhandpattScroll = ({
   const [seekNonce, setSeekNonce] = useState(0);
   // Bumped to re-attempt a seed that failed (e.g. a cold-realm rejection).
   const [seedNonce, setSeedNonce] = useState(0);
-  // Per-seed attempt bookkeeping so a failed seed retries but can never spin
-  // forever, and a genuinely new seed always starts its count fresh.
+  // Per-seed attempt bookkeeping, so that a seed which keeps failing backs off
+  // rather than hammering the database, and a genuinely new seed always starts
+  // its count fresh.
   const seedAttemptRef = useRef({ id: null, attempts: 0 });
   const seedRetryTimerRef = useRef(null);
-  // True while the infinite window is being (re)seeded and has no verses yet, so
-  // the deck can show a loader instead of a blank screen on a slow cold open.
-  const [isSeeding, setIsSeeding] = useState(false);
+  // How the infinite window's seed is getting on:
+  //   'idle'    -- nothing outstanding; whatever is on screen is current
+  //   'loading' -- a read is in flight or a quick retry is pending
+  //   'stalled' -- the quick retries are spent and it has backed off
+  // The deck shows a loader for 'loading' only when it has nothing else to show,
+  // so an ordinary Shabad change does not flash; 'stalled' always shows one,
+  // because by then the Gurbani on screen belongs to a reading the operator has
+  // already left.
+  const [seedState, setSeedState] = useState('idle');
   // Timestamp of the most recent scroll anchor received from the operator's
   // preview. Its freshness is what makes this window a follower -- see
   // `REMOTE_SYNC_STALE_MS` -- so no explicit role has to be plumbed through.
@@ -944,7 +947,7 @@ export const useAkhandpattScroll = ({
       modelRef.current = null;
       windowSeedRef.current = null;
       readingGenerationRef.current += 1;
-      setIsSeeding(false);
+      setSeedState('idle');
       cancelAnchorSettle();
       prependCompPendingRef.current = false;
       // Leaving the view ends the reading. The remembered place exists to
@@ -966,7 +969,7 @@ export const useAkhandpattScroll = ({
         return undefined;
       }
       // Reset the attempt counter only when the seed Shabad itself changes, so a
-      // retry of the same seed keeps counting towards the cap.
+      // retry of the same seed keeps counting towards the backoff.
       if (seedAttemptRef.current.id !== seedShabadId) {
         seedAttemptRef.current = { id: seedShabadId, attempts: 0 };
       }
@@ -981,20 +984,23 @@ export const useAkhandpattScroll = ({
       loadingPrevRef.current = false;
       prependCompPendingRef.current = false;
       lastCenterIdRef.current = null;
-      setIsSeeding(true);
       seedAttemptRef.current.attempts += 1;
+      // One rule, applied both on the way in and on the way round again, so a
+      // stalled seed does not drop back to 'loading' on each slow retry.
+      const stalled = seedAttemptRef.current.attempts > SEED_FAST_ATTEMPTS;
+      setSeedState(stalled ? 'stalled' : 'loading');
 
-      // Clear the seed marker and schedule one more attempt, unless we have
-      // exhausted the retry budget (in which case we stop and drop the loader).
+      // Clear the seed marker and schedule another attempt. The deck keeps a
+      // loader up for as long as this is retrying, so the reader always sees
+      // either Gurbani that is current or an honest "still loading".
       const scheduleReseed = () => {
         windowSeedRef.current = null;
-        if (seedAttemptRef.current.attempts >= MAX_SEED_ATTEMPTS) {
-          setIsSeeding(false);
-          return;
-        }
-        seedRetryTimerRef.current = setTimeout(() => {
-          setSeedNonce((nonce) => nonce + 1);
-        }, SEED_RETRY_DELAY_MS);
+        seedRetryTimerRef.current = setTimeout(
+          () => {
+            setSeedNonce((nonce) => nonce + 1);
+          },
+          stalled ? SEED_SLOW_RETRY_DELAY_MS : SEED_RETRY_DELAY_MS,
+        );
       };
 
       // Resume where this reading left off if the deck is remounting (see
@@ -1021,7 +1027,7 @@ export const useAkhandpattScroll = ({
           seedAttemptRef.current = { id: seedShabadId, attempts: 0 };
           modelRef.current = createWindow(loadShabadId, verses);
           setActiveVerse(verses);
-          setIsSeeding(false);
+          setSeedState('idle');
           // Align to the line the reader actually chose. A search result or a
           // navigator click sets `activeVerseId`; centre that line so opening a
           // Shabad lands on the selected verse (not always its first line). When
@@ -1066,7 +1072,7 @@ export const useAkhandpattScroll = ({
       readingGenerationRef.current += 1;
       lastCenterIdRef.current = null;
       forgetReadingPosition();
-      setIsSeeding(false);
+      setSeedState('idle');
       requestSeek(activeVerseId, 'center');
     }
     // Cancel a pending retry when the seed changes or the deck unmounts, so a
@@ -1764,5 +1770,5 @@ export const useAkhandpattScroll = ({
     };
   }, [akhandpatt]);
 
-  return { isSeeding };
+  return { seedState };
 };
