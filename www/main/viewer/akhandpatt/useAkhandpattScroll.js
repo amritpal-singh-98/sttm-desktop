@@ -1426,9 +1426,7 @@ export const useAkhandpattScroll = ({
     let repairDeadline = 0;
     let repairStableFrames = 0;
 
-    const frame = (timestamp) => {
-      rafId = requestAnimationFrame(frame);
-
+    const syncFrame = (timestamp) => {
       // Hold the centre line across viewport changes. The whole deck is sized in
       // `vh`, so docking the navigator panel, switching between Single-Display
       // and Presentation, or resizing the window reflows every verse -- while
@@ -1510,6 +1508,25 @@ export const useAkhandpattScroll = ({
       }
       if (heldAnchorRef.current) {
         ipcRenderer.send('akhandpatt-scroll-sync', JSON.stringify(heldAnchorRef.current));
+      }
+    };
+
+    // Wrapped for the same reason as the autoscroll loop, and more urgently: this
+    // one runs for as long as the deck is open, not just while playing, and it
+    // carries the anchor the projection follows. A throw that ended it would
+    // unmirror the display and stop holding the reader's place, in silence.
+    let reportedSyncFault = false;
+    const frame = (timestamp) => {
+      rafId = requestAnimationFrame(frame);
+      try {
+        syncFrame(timestamp);
+      } catch (error) {
+        traceScroll('syncFailed', { message: error && error.message });
+        if (!reportedSyncFault) {
+          reportedSyncFault = true;
+          // eslint-disable-next-line no-console
+          console.error('[akhandpatt] anchor sync frame failed; continuing', error);
+        }
       }
     };
     rafId = requestAnimationFrame(frame);
