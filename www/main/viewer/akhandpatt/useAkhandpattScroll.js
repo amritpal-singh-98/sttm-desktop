@@ -1330,6 +1330,11 @@ export const useAkhandpattScroll = ({
       return undefined;
     }
 
+    // The centred line feeds the overlay, which changes at most once a verse.
+    // Anchors arrive every frame, and sampling the centre forces a hit-test, so
+    // it is rate-limited to the same interval the autoscroll loop uses rather
+    // than run sixty times a second on the window driving the sangat's screen.
+    let lastCentreSampleMs = 0;
     const onRemoteAnchor = (event, payload) => {
       remoteAnchorAtRef.current = performance.now();
       // Local intent wins while the operator is scrolling this window by hand,
@@ -1354,7 +1359,11 @@ export const useAkhandpattScroll = ({
         } else {
           setScrollTop(target);
         }
-        syncOverlayToCentre();
+        const nowMs = performance.now();
+        if (nowMs - lastCentreSampleMs >= CENTER_SAMPLE_INTERVAL * 1000) {
+          lastCentreSampleMs = nowMs;
+          syncOverlayToCentre();
+        }
       }
       // Either the anchor's verse is not mounted here, or honouring it would
       // land outside this window's scroll range -- the operator has scrolled to
@@ -1375,14 +1384,14 @@ export const useAkhandpattScroll = ({
           ? anchor.verseId > verseIdOf(verses[verses.length - 1])
           : target > container.scrollHeight - container.clientHeight;
       if (behind) {
-        // Same direction-aware policy as the manual glide: grow the edge being        // travelled towards and free the edge being left, so following a long
-        // backward scrub cannot grow this window's DOM without bound. The top
-        // prune stays with the autoscroll loop, whose anchor compensation is the
-        // delicate path.
+        // Same direction-aware policy as the manual glide: grow the edge being
+        // travelled towards and free the edge being left, so following a long
+        // scrub cannot grow this window's DOM without bound.
         loadPrevShabad();
         pruneBottomShabad();
       } else if (ahead) {
         loadNextShabad();
+        pruneTopShabad();
       }
     };
     ipcRenderer.on('akhandpatt-scroll-sync', onRemoteAnchor);
@@ -1556,14 +1565,14 @@ export const useAkhandpattScroll = ({
       // leaving is freed. This matters -- pruning the trailing edge shrinks
       // scrollHeight, which would re-trip the *leading* edge's near-boundary guard
       // if both ran together, thrashing the same Shabad on and off the far edge
-      // (load<->prune) every frame. A top prune is left to autoscroll: its
-      // compensation is the delicate path, and deferring it keeps the downward
-      // glide's absolute target rock-steady (backward prepend already adjusts the
-      // target in the layout effect, so an upward glide stays consistent across a
-      // load).
+      // (load<->prune) every frame. Both edges must prune: a top prune moves
+      // scrollTop and scrollHeight by the same amount, so the glide's absolute
+      // target is corrected by the anchor compensation in the layout effect and
+      // the distance to the bottom boundary is unchanged.
       if (infiniteRef.current) {
         if (diff > 0) {
           loadNextShabad();
+          pruneTopShabad();
         } else {
           loadPrevShabad();
           pruneBottomShabad();
