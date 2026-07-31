@@ -280,6 +280,7 @@ function ShabadDeck() {
     contentRef: deckContentRef,
     verseRefs,
     akhandpatt: akhandpattView,
+    viewSuspended: akhandpatt && isMiscSlide,
     infinite: isInfiniteShabad,
     isPlaying: autoplayToggle,
     scrollSpeed: akhandpattScrollSpeed,

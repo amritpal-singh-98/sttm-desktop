@@ -276,3 +276,91 @@ describe('ending a reading discards where it had got to', () => {
     expect(recallReadingPosition(SEED_SHABAD)).toBeNull();
   });
 });
+
+/**
+ * A misc slide -- a Quick Insert, an announcement, a blank screen -- takes the
+ * deck off screen without ending the reading, so from inside the hook it is
+ * indistinguishable from leaving the view unless it says so. It did not, and a
+ * momentary Waheguru silently rewound the reading to the line it had opened at:
+ * measured live, a reading that had run from verse 23295 to 23300 came back at
+ * exactly 23295.
+ *
+ * The reader's expectation is the simple one. Put something up for a moment,
+ * take it down, carry on from the line you were on.
+ */
+describe('raising a misc slide keeps the reading', () => {
+  let render;
+  let unmount;
+
+  beforeEach(() => {
+    forgetReadingPosition();
+    ({ render, unmount } = mountHarness());
+  });
+
+  afterEach(async () => {
+    await unmount();
+  });
+
+  it('holds the place while the slide is up', async () => {
+    await render({ activeVerseId: 2, verseSelectionNonce: 7, mountedVerseRefs: {} });
+    rememberReadingPosition(SEED_SHABAD, SEED_SHABAD, 3);
+
+    // What a Quick Insert looks like from here: the view goes off, but only
+    // because something is covering it.
+    await render({
+      activeVerseId: 2,
+      verseSelectionNonce: 7,
+      mountedVerseRefs: {},
+      overrides: { akhandpatt: false, viewSuspended: true },
+    });
+
+    expect(recallReadingPosition(SEED_SHABAD)).toEqual({
+      shabadId: SEED_SHABAD,
+      verseId: 3,
+    });
+  });
+
+  it('resumes there when the slide comes down', async () => {
+    await render({ activeVerseId: 2, verseSelectionNonce: 7, mountedVerseRefs: {} });
+    rememberReadingPosition(SEED_SHABAD, SEED_SHABAD, 3);
+    await render({
+      activeVerseId: 2,
+      verseSelectionNonce: 7,
+      mountedVerseRefs: {},
+      overrides: { akhandpatt: false, viewSuspended: true },
+    });
+    startTracing();
+
+    await render({ activeVerseId: 2, verseSelectionNonce: 7, mountedVerseRefs: {} });
+
+    // The outcome, not the presence of a call: the deck reopens at the verse
+    // the reading had reached rather than the one it was opened at.
+    const seed = trace().find((entry) => entry.event === 'seed');
+    stopTracing();
+    expect(seed).toBeDefined();
+    expect(seed.resumed).toBe(true);
+  });
+
+  it('still forgets if the reader leaves the view while the slide is up', async () => {
+    await render({ activeVerseId: 2, verseSelectionNonce: 7, mountedVerseRefs: {} });
+    rememberReadingPosition(SEED_SHABAD, SEED_SHABAD, 3);
+    await render({
+      activeVerseId: 2,
+      verseSelectionNonce: 7,
+      mountedVerseRefs: {},
+      overrides: { akhandpatt: false, viewSuspended: true },
+    });
+
+    // Switching to slide view behind the misc slide ends the reading, and the
+    // deck never comes back to notice -- so the suspension has to lift here
+    // rather than waiting for a return that will not happen.
+    await render({
+      activeVerseId: 2,
+      verseSelectionNonce: 7,
+      mountedVerseRefs: {},
+      overrides: { akhandpatt: false, viewSuspended: false },
+    });
+
+    expect(recallReadingPosition(SEED_SHABAD)).toBeNull();
+  });
+});

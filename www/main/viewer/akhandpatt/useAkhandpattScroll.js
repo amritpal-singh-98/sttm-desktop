@@ -107,6 +107,7 @@ const MAX_SEED_ATTEMPTS = 25;
  * @param {React.RefObject<HTMLElement>} params.contentRef The verses' wrapper inside the deck
  * @param {React.MutableRefObject<Object<number, HTMLElement>>} params.verseRefs Verse-id -> DOM node map
  * @param {boolean} params.akhandpatt Whether Akhand Paatth view is active
+ * @param {boolean} params.viewSuspended Whether the view is off only momentarily, the reading still in progress
  * @param {boolean} params.infinite Whether the current content is an infinitely-scrollable SGGS Shabad
  * @param {boolean} params.isPlaying Whether auto-scroll is running
  * @param {number} params.scrollSpeed The `akhandpatt-scroll-speed` setting (1-100)
@@ -123,6 +124,7 @@ export const useAkhandpattScroll = ({
   contentRef,
   verseRefs,
   akhandpatt,
+  viewSuspended,
   infinite,
   isPlaying,
   scrollSpeed,
@@ -877,7 +879,14 @@ export const useAkhandpattScroll = ({
       // survive a remount *within* a reading, so keeping it here would let a
       // later return to the same Shabad open wherever the last reading drifted
       // to -- possibly hours of Gurbani away -- instead of the selected line.
-      forgetReadingPosition();
+      //
+      // A misc slide is not leaving. Raising a Quick Insert or an announcement
+      // takes the deck off screen for a moment mid-reading, and the reader
+      // expects to come back to the line they were on, not to the line they
+      // opened hours ago. Only a genuine exit from the view forgets.
+      if (!viewSuspended) {
+        forgetReadingPosition();
+      }
       return undefined;
     }
     if (infinite && seedShabadId) {
@@ -988,7 +997,7 @@ export const useAkhandpattScroll = ({
         seedRetryTimerRef.current = null;
       }
     };
-  }, [akhandpatt, infinite, seedShabadId, seedNonce]);
+  }, [akhandpatt, viewSuspended, infinite, seedShabadId, seedNonce]);
 
   // A deliberate verse selection (search result, navigator click) centres that
   // line. If the line is still mounted we seek to it. If it isn't, and the
