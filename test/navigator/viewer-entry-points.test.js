@@ -49,6 +49,23 @@ const OPENS_VIEWER_CONTENT = [
 const CLEARS_MISC_SLIDE = /setIsMiscSlide\(false\)/;
 
 /**
+ * The text between two markers. Both must be present: a missing one would
+ * otherwise slice to the end of the file and quietly widen whatever is asserted
+ * against the result, turning a renamed function into a passing test.
+ */
+const sliceBetween = (source, startMarker, endMarker, file) => {
+  const start = source.indexOf(startMarker);
+  const end = source.indexOf(endMarker);
+  if (start === -1 || end === -1 || end < start) {
+    throw new Error(
+      `${file}: cannot isolate '${startMarker}'..'${endMarker}'. ` +
+        'If either was renamed, update this test rather than removing it.',
+    );
+  }
+  return source.slice(start, end);
+};
+
+/**
  * Shared helpers that switch on a content source but are only ever reached
  * through an entry point that has already cleared the flag. Each names the
  * caller it relies on, and that claim is checked below rather than trusted.
@@ -111,9 +128,11 @@ describe('showing a misc slide interrupts the reading rather than ending it', ()
    * operator did not ask for.
    */
   const useSlides = files.get('common/hooks/useSlides.js');
-  const addMiscSlide = useSlides.slice(
-    useSlides.indexOf('const addMiscSlide'),
-    useSlides.indexOf('const displayWaheguruSlide'),
+  const addMiscSlide = sliceBetween(
+    useSlides,
+    'const addMiscSlide',
+    'const displayWaheguruSlide',
+    'common/hooks/useSlides.js',
   );
 
   it('leaves the chosen view alone', () => {
