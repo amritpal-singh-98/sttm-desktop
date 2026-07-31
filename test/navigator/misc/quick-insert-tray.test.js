@@ -26,6 +26,10 @@
  */
 const React = require('react');
 const { createRoot } = require('react-dom/client');
+const fs = require('fs');
+const path = require('path');
+
+const { declaredProperties, ruleBody } = require('../../helpers/scss-rule');
 
 // `act` moved from `react-dom/test-utils` to `react` in 18.3. Support both, so
 // the suite neither warns today nor breaks when the pin moves.
@@ -140,5 +144,55 @@ describe('the Quick Insert tray across a navigator re-render', () => {
 
     expect(trayButtons(container)[0]).not.toBe(before);
     act(() => root.unmount());
+  });
+});
+
+/**
+ * Hovering a tray button must not move the other tray buttons.
+ *
+ * The drawer lays its buttons out with `space-evenly` and sizes each to its own
+ * content, so the row's geometry is a function of every button's box. Growing
+ * the hovered button's box therefore re-runs the row's layout and shifts all of
+ * its neighbours sideways -- the whole row twitches as the cursor crosses it.
+ *
+ * Growing it with a transform has the same visual effect and no layout cost: a
+ * transform is applied when the element is painted, after its box has been
+ * placed, so the row is laid out identically hovered or not.
+ */
+describe('the Quick Insert tray hover', () => {
+  // Properties that are resolved at paint time and so cannot move a sibling.
+  // Anything not listed here participates in layout; add to this list only
+  // after checking that the property genuinely cannot affect the row's boxes.
+  const PAINT_ONLY = [
+    'transform',
+    'background',
+    'background-color',
+    'color',
+    'box-shadow',
+    'opacity',
+    'filter',
+  ];
+
+  const hoverBody = () => {
+    const scss = fs.readFileSync(
+      path.join(__dirname, '../../../www/src/scss/navigator/misc/_misc.scss'),
+      'utf8',
+    );
+    // The first `.tray-item-icon` is the one inside the open drawer; the later
+    // one only hides the buttons while the drawer is shut.
+    return ruleBody(ruleBody(scss, '.tray-item-icon'), '&:hover');
+  };
+
+  it('changes nothing that participates in layout', () => {
+    const properties = declaredProperties(hoverBody());
+
+    expect(properties.length).toBeGreaterThan(0);
+    properties.forEach((property) => {
+      expect(PAINT_ONLY).toContain(property);
+    });
+  });
+
+  it('still enlarges the button', () => {
+    expect(hoverBody()).toMatch(/transform:\s*scale\(/);
   });
 });

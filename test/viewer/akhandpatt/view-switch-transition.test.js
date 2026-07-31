@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const { declaredProperties, ruleBody } = require('./scss-rule');
+const { declaredProperties, ruleBody } = require('../../helpers/scss-rule');
 
 const DECK_SCSS_PATH = path.join(
   __dirname,

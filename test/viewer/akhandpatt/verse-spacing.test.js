@@ -5,7 +5,7 @@ const {
   DEFAULT_LINE_SPACING,
   DEFAULT_VERSE_SPACING,
 } = require('../../../www/main/common/constants');
-const { ruleBody, withoutComments } = require('./scss-rule');
+const { ruleBody, withoutComments } = require('../../helpers/scss-rule');
 
 const SCSS_PATH = path.join(
   __dirname,
