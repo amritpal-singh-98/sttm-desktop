@@ -110,8 +110,19 @@ const Launchpad = () => {
     }
   };
 
+  // Stepping a verse at a time belongs to the slide view, where the operator
+  // advances the Gurbani by hand. A continuous reading advances itself, so there
+  // is nothing for an arrow to do -- and worse, the selection it would move is
+  // the operator's last deliberate click, which the reading has long since
+  // scrolled past, so stepping it throws the Paatth back to where that click
+  // was. Space still starts and stops the reading, and any line is still one
+  // click away in the navigator. Held while a misc slide covers the deck too:
+  // the reading is still the session, and moving the selection behind the slide
+  // would only surface as a jump when it came down.
+  const canStepVerses = () => !akhandpatt && document.activeElement !== ref.current;
+
   const handleDownAndRight = () => {
-    if (!shortcuts.nextVerse && document.activeElement !== ref.current) {
+    if (!shortcuts.nextVerse && canStepVerses()) {
       setShortcuts({
         ...shortcuts,
         nextVerse: true,
@@ -120,7 +131,7 @@ const Launchpad = () => {
   };
 
   const handleUpAndLeft = () => {
-    if (!shortcuts.prevVerse && document.activeElement !== ref.current) {
+    if (!shortcuts.prevVerse && canStepVerses()) {
       setShortcuts({
         ...shortcuts,
         prevVerse: true,
