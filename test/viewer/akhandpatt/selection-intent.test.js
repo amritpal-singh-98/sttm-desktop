@@ -92,7 +92,7 @@ const Harness = (props) => {
     verseRefs,
     akhandpatt: true,
     infinite: true,
-    isPaused: true,
+    isPlaying: false,
     scrollSpeed: 10,
     seedShabadId: SEED_SHABAD,
     activeVerseId: props.activeVerseId,

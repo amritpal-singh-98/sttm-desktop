@@ -59,5 +59,3 @@ export const resetPaddingUpdates = ({
       })),
   );
 };
-
-export default resetPaddingUpdates;

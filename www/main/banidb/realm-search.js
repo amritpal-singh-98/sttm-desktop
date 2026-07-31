@@ -227,7 +227,7 @@ const loadShabad = (ShabadID) =>
  * resolves. That deterministic "no more verses" signal is what lets the
  * Akhand Paatth infinite scroll know it has reached the end of the Granth.
  *
- * @since 1.2.0
+ * @since 9.3.2
  * @param {number} ShabadID The specific Shabad to get
  * @returns {Promise<Array>} Resolves with the Shabad's verse rows, or an empty array
  * @example

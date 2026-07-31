@@ -34,5 +34,3 @@ export const materializeSearchRows = (rows) =>
     Writer: verse.Writer ? { WriterEnglish: verse.Writer.WriterEnglish } : null,
     Shabads: verse.Shabads && verse.Shabads.length ? [{ ShabadID: verse.Shabads[0].ShabadID }] : [],
   }));
-
-export default materializeSearchRows;

@@ -48,5 +48,3 @@ export const traceScroll = (event, data = {}) => {
     log.splice(0, log.length - RING_SIZE);
   }
 };
-
-export default traceScroll;
