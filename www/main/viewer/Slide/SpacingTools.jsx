@@ -1,6 +1,10 @@
 import React from 'react';
 import { useStoreActions, useStoreState } from 'easy-peasy';
 
+const remote = require('@electron/remote');
+
+const { i18n } = remote.require('./app');
+
 /**
  * The Akhand Paatth analogue of Padding Tools.
  *
@@ -37,8 +41,16 @@ const SPACING_MAX = 48;
 const SPACING_STEP = 4;
 
 const SPACING_AXES = [
-  { title: 'Between Verses', stateName: 'verseSpacing', actionName: 'setVerseSpacing' },
-  { title: 'Between Lines', stateName: 'lineSpacing', actionName: 'setLineSpacing' },
+  {
+    titleKey: 'SPACING_TOOLS.BETWEEN_VERSES',
+    stateName: 'verseSpacing',
+    actionName: 'setVerseSpacing',
+  },
+  {
+    titleKey: 'SPACING_TOOLS.BETWEEN_LINES',
+    stateName: 'lineSpacing',
+    actionName: 'setLineSpacing',
+  },
 ];
 
 const SpacingTools = () => {
@@ -78,14 +90,14 @@ const SpacingTools = () => {
   return (
     <div className="slide-paddingtools">
       <div className="quicktool-header" onClick={() => setPaddingToolsOpen(!paddingToolsOpen)}>
-        Spacing Tools
+        {i18n.t('SPACING_TOOLS.SELF')}
         <i className={`fa fa-caret-${paddingToolsOpen ? 'up' : 'down'}`}></i>
       </div>
       {paddingToolsOpen && (
         <div className="paddingtool-body paddingtool-spacing">
           {SPACING_AXES.map((axis) => (
             <div className="paddingtool" key={axis.stateName}>
-              <h4 className="paddingtool-title">{axis.title}</h4>
+              <h4 className="paddingtool-title">{i18n.t(axis.titleKey)}</h4>
               <div className="paddingtool-icons">
                 {createSpacingIcon(axis, 'minus')}
                 <p className="paddingtool-icon-value">{viewerSettings[axis.stateName]}</p>

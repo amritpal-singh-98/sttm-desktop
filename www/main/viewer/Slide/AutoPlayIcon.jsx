@@ -5,6 +5,10 @@ import { useStoreState } from 'easy-peasy';
 import { useKeys } from '../../common/hooks';
 import { MIN_SPEED, MAX_SPEED, SPEED_STEP } from '../akhandpatt/scroll-config';
 
+const remote = require('@electron/remote');
+
+const { i18n } = remote.require('./app');
+
 /**
  * The Akhand Paatth scroll control: play/pause, a speed slider and two steppers.
  *
@@ -169,7 +173,7 @@ const AutoPlayIcon = ({ isSingleDisplay, minimizedBySingleDisplay }) => {
     return (
       <button
         type="button"
-        aria-label={isDecrement ? 'Decrease scroll speed' : 'Increase scroll speed'}
+        aria-label={i18n.t(isDecrement ? 'AUTOPLAY.SPEED_DOWN' : 'AUTOPLAY.SPEED_UP')}
         className="autoplay-speed-step"
         disabled={clamped === localSpeed}
         onClick={() => handleSpeedChange(clamped)}
@@ -186,7 +190,7 @@ const AutoPlayIcon = ({ isSingleDisplay, minimizedBySingleDisplay }) => {
       }`}
     >
       <button
-        aria-label={autoplayToggle ? 'Pause autoplay' : 'Start autoplay'}
+        aria-label={i18n.t(autoplayToggle ? 'AUTOPLAY.PAUSE' : 'AUTOPLAY.START')}
         onClick={toggleAutoplay}
         className="autoplay-icon-btn"
       >
@@ -206,7 +210,7 @@ const AutoPlayIcon = ({ isSingleDisplay, minimizedBySingleDisplay }) => {
       </button>
       {stepButton('down')}
       <input
-        aria-label="Scroll speed"
+        aria-label={i18n.t('AUTOPLAY.SPEED')}
         className="autoplay-speed-slider"
         type="range"
         min={MIN_SPEED}
@@ -228,7 +232,7 @@ const AutoPlayIcon = ({ isSingleDisplay, minimizedBySingleDisplay }) => {
         onChange={(event) => handleSpeedChange(event.target.value)}
       />
       {stepButton('up')}
-      <output className="speed-display" aria-label="Current scroll speed">
+      <output className="speed-display" aria-label={i18n.t('AUTOPLAY.SPEED_CURRENT')}>
         {localSpeed}
       </output>
     </div>

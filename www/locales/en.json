@@ -197,6 +197,19 @@
     "TRANSLATION": "Translation",
     "TRANSLITERATION": "Transliteration"
   },
+  "SPACING_TOOLS": {
+    "SELF": "Spacing Tools",
+    "BETWEEN_VERSES": "Between Verses",
+    "BETWEEN_LINES": "Between Lines"
+  },
+  "AUTOPLAY": {
+    "START": "Start autoplay",
+    "PAUSE": "Pause autoplay",
+    "SPEED_DOWN": "Decrease scroll speed",
+    "SPEED_UP": "Increase scroll speed",
+    "SPEED": "Scroll speed",
+    "SPEED_CURRENT": "Current scroll speed"
+  },
   "MICROPHONE_ERROR": {
     "NotAllowedError": "Microphone access was denied. Please check your system permissions and allow microphone access for this application.",
     "NotFoundError": "No microphone found. Please connect a microphone and try again.",
