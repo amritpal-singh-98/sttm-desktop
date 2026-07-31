@@ -26,7 +26,7 @@ of the design decisions only make sense once the distinctions are clear.
 | Gurbani       | The scripture itself; the text being displayed.                                                                                                                                 |
 | Shabad        | One composition. The unit the database indexes and this feature loads and drops. Lengths vary enormously, from two verses to several hundred.                                   |
 | Verse         | One line of a Shabad, and the unit everything here measures: a `verseId` identifies it, `data-verseid` marks its element, and the scroll anchor is expressed against it.        |
-| SGGS          | Sri Guru Granth Sahib, the scripture read continuously during an Akhand Paatth. Its Shabads run `1..5540` and are the only ones this feature scrolls on into.                   |
+| SGGS          | Sri Guru Granth Sahib, the scripture read continuously during an Akhand Paatth. Its Shabads run `1..5540`. Reading stays inside whichever scripture it began in, so it stops at 5540 rather than running on into Dasam Bani.                   |
 | Bani          | A named, finite selection -- Japji Sahib, Rehras Sahib, a ceremony. Also loaded into the deck, but it _ends_: there is no "next", so infinite scrolling is off for these.       |
 | Akhand Paatth | An unbroken cover-to-cover reading of SGGS, taking around 48 hours in relay. The reason this feature exists.                                                                    |
 | Sangat        | The congregation, watching the projection.                                                                                                                                      |
@@ -182,41 +182,37 @@ introduced. It is left that way deliberately, because `akhandpatt` is persisted 
 the operator's reading mode off across restarts. Suppressing the *view* without
 touching the *setting* -- as `akhandpattView` already does for misc slides -- is the
 shape a fix should take, in a change that can exercise a Chromecast.
-`casting-leaves-the-setting-alone.test.js` holds the line meanwhile.
 
-## What the frame loop costs
+## The frame loop
 
-The scroll step and the frame loop that holds the anchor are separate callbacks,
-so the browser sees write -> read -> write -> read and recalculates style twice
-per frame rather than once. Merging them, with every read taken before any write,
-would roughly halve that.
+The scroll step and the anchor loop are separate rAF callbacks, so the browser
+sees write, read, write, read and recalculates style twice per frame rather than
+once. Merging them, with every read taken before any write, would roughly halve
+that.
 
-It was measured before it was left alone. Over a five-minute continuous reading,
-all of this feature's JavaScript accounted for 0.4% of wall time (81ms of 20s)
-and the main thread was idle 87% of it, while the GPU sat at 89% -- three
-full-screen composites per frame, one of them a DisplayLink capture over USB.
-`Layout` fired 0.00 times per frame, because the sub-pixel transform moves a
-compositor layer rather than dirtying layout, and the JS heap stayed flat at
-40MB with the layer count constant. The bottleneck is not on the thread the
-restructuring would save time on.
+A 20-second trace taken during a continuous reading puts the cost in
+perspective. All of this feature's JavaScript accounted for 0.4% of wall time
+(81ms); the main thread was idle 87% of it; `Layout` fired 0.00 times per frame,
+because the sub-pixel transform moves a compositor layer rather than dirtying
+layout; and the JS heap stayed flat at 40MB with the layer count constant. On
+the machine profiled the GPU was the busy component, at 89%, driving three
+full-screen composites per frame.
 
-The same measurements are why `verse-elements.js` still calls `querySelectorAll`
-each frame instead of caching the node list. A microbenchmark will say a cached
-array is far faster; that benchmark runs under jsdom, whose selector engine is
-not a proxy for Blink's, and the real profile puts the whole frame loop inside a
-rounding error. A cache would have to be invalidated on every mount, prune,
-reflow and setting change -- the precise failure mode the window model exists to
-avoid -- to buy back nothing measurable.
+The same trace is why `verse-elements.js` calls `querySelectorAll` each frame
+instead of caching the node list. A cache would need invalidating on every
+mount, prune, reflow and setting change, and the loop it would speed up is
+inside a rounding error. Microbenchmarks disagree, but they run under jsdom,
+whose selector engine is not Blink's.
 
-## Why the hook is one file
+## Shape of the hook
 
-Everything that can be reasoned about on its own has been lifted out into the
-modules above, and is separately tested. What is left in `useAkhandpattScroll.js`
-is one state machine over shared mutable refs -- is a gesture in progress, is a
-seek settling, is a load in flight, is this window following another -- where
-almost every effect consults almost all of them. Splitting it along the obvious
-seams would thread those refs through five signatures rather than remove the
-coupling. There is a map of the file at the top of it.
+`useAkhandpattScroll.js` is far larger than anything else here. Everything that
+can be reasoned about on its own has been lifted into the modules above and is
+separately tested. What remains is one state machine over shared mutable refs
+(is a gesture in progress, is a seek settling, is a load in flight, is this
+window following another) where almost every effect consults almost all of them.
+The obvious seams would thread those refs through five signatures without
+reducing the coupling. There is a map of the file at the top of it.
 
 ## Debugging a scroll problem
 
@@ -246,8 +242,9 @@ arithmetic:
   leaves the mode flags in a state the deck will actually draw. This one reads
   source, because the rule it asserts is about *all* callers, including ones not
   written yet; it cannot be expressed by exercising the callers that exist.
-- `test/launchpad/verse-stepping-keys.test.js` -- the arrow keys step verses in
-  the slide view and do nothing during a continuous reading. This one renders the
-  real `Launchpad` under jsdom and dispatches real key events, because a source
-  scan for the guard would keep passing if the guard were computed and never
-  consulted.
+- `test/launchpad/reading-keys.test.js` -- the arrow keys step verses in the
+  slide view and do nothing during a continuous reading; Space asks for the home
+  verse in the slide view, plays and pauses a reading, and puts a Quick Insert
+  away without moving the reading. This one renders the real `Launchpad` under
+  jsdom and dispatches real key events, because a source scan for a guard would
+  keep passing if the guard were computed and never consulted.

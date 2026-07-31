@@ -1,9 +1,10 @@
 /**
  * Reads Shabads from the source for the infinitely scrolling deck.
  *
- * Two concerns live here rather than in the scroll hook: detaching rows from
- * Realm before they reach React state, and stepping over unused Shabad ids so
- * that a gap in the source is not mistaken for its end.
+ * Three concerns live here rather than in the scroll hook: detaching rows from
+ * Realm before they reach React state, stepping over unused Shabad ids so that
+ * a gap in the source is not mistaken for its end, and stopping at the end of
+ * the scripture the reading started in.
  *
  * Shabad ids ascend through a source but are not contiguous. The SGGS has a
  * handful of unused ids -- the first at 1640, a little under a third of the way
@@ -54,8 +55,34 @@ const materializeVerse = (row) => {
 const materializeVerses = (rows) => Array.from(rows || []).map(materializeVerse);
 
 /**
- * Walk outwards from a candidate id until one yields verses, the id space runs
- * out, or the gap budget is spent.
+ * Which scripture a Shabad belongs to, read straight off the Realm row.
+ *
+ * Not part of `VERSE_DISPLAY_FIELDS`: nothing renders it. It is read here and
+ * discarded, so it never reaches React state.
+ *
+ * @param {object[]} rows Verse rows as returned by the DB
+ * @returns {string|null} The source id, or null when the DB does not supply one
+ */
+const sourceIdOf = (rows) => {
+  const first = rows && rows[0];
+  return (first && first.Source && first.Source.SourceID) || null;
+};
+
+/**
+ * True when two Shabads are known to belong to different scriptures.
+ *
+ * An unknown source never counts as a difference. A reading that stops early is
+ * a worse failure than one that runs on, and the gap budget still bounds it.
+ *
+ * @param {string|null} a
+ * @param {string|null} b
+ * @returns {boolean}
+ */
+const inDifferentScriptures = (a, b) => a !== null && b !== null && a !== b;
+
+/**
+ * Walk outwards from a candidate id until one yields verses in the same
+ * scripture, the id space runs out, or the gap budget is spent.
  *
  * Recursive rather than a loop so each probe stays a plain promise chain; the
  * depth is bounded by `MAX_SHABAD_ID_GAP`.
@@ -63,20 +90,37 @@ const materializeVerses = (rows) => Array.from(rows || []).map(materializeVerse)
  * @param {number} candidateId Id to try
  * @param {1|-1} step Direction to walk on a miss
  * @param {number} remainingTries Probes left before giving up
- * @returns {Promise<{shabadId: number, verses: object[]}|null>} Null once the source ends
+ * @param {string|null} withinSourceId Scripture the reading belongs to
+ * @returns {Promise<{shabadId: number, verses: object[]}|null>} Null once the scripture ends
  */
-const readShabadFrom = (candidateId, step, remainingTries) => {
+const readShabadFrom = (candidateId, step, remainingTries, withinSourceId) => {
   if (candidateId < FIRST_SHABAD_ID || remainingTries <= 0) {
     return Promise.resolve(null);
   }
   return banidb.loadShabadSafe(candidateId).then((rows) => {
     const verses = materializeVerses(rows);
     if (verses.length) {
-      return { shabadId: candidateId, verses };
+      return inDifferentScriptures(withinSourceId, sourceIdOf(rows))
+        ? null
+        : { shabadId: candidateId, verses };
     }
-    return readShabadFrom(candidateId + step, step, remainingTries - 1);
+    return readShabadFrom(candidateId + step, step, remainingTries - 1, withinSourceId);
   });
 };
+
+/**
+ * The scripture a Shabad belongs to.
+ *
+ * One indexed lookup, once per Shabad boundary -- a few times an hour at
+ * reading pace. Carrying the source on the window model instead would save it,
+ * at the cost of threading a new field through the model and every call site;
+ * the rule is cheaper to keep whole, in the one module that decides what
+ * continues a reading.
+ *
+ * @param {number} shabadId
+ * @returns {Promise<string|null>}
+ */
+const sourceOfShabad = (shabadId) => banidb.loadShabadSafe(shabadId).then(sourceIdOf);
 
 /**
  * The Shabad with exactly this id.
@@ -95,19 +139,34 @@ export const readShabad = (shabadId) =>
   });
 
 /**
- * The next Shabad after `afterShabadId` that has verses.
+ * The next Shabad after `afterShabadId` that has verses, within the same
+ * scripture.
+ *
+ * Ids ascend across scriptures as well as within them, so a reading that ran on
+ * numerically would roll out of one and into the next. Most scriptures are
+ * separated by a gap far wider than `MAX_SHABAD_ID_GAP`, which hides this --
+ * but not all of them are: Bhai Gurdas Singh Ji Vaaran ends at 41027 and Bhai
+ * Gurdas Ji Vaaran begins at 41028, with no gap at all.
+ *
+ * When the DB supplies no source id the check is skipped rather than blocking:
+ * a reading that stops early is a worse failure than one that runs on, and the
+ * gap budget still bounds it.
  *
  * @param {number} afterShabadId Id of the Shabad currently at the window's tail
- * @returns {Promise<{shabadId: number, verses: object[]}|null>} Null at the end of the source
- */
-export const readNextShabad = (afterShabadId) =>
-  readShabadFrom(afterShabadId + 1, 1, MAX_SHABAD_ID_GAP);
+ * @returns {Promise<{shabadId: number, verses: object[]}|null>} Null at the end of the scripture
+ */ export const readNextShabad = (afterShabadId) =>
+  sourceOfShabad(afterShabadId).then((sourceId) =>
+    readShabadFrom(afterShabadId + 1, 1, MAX_SHABAD_ID_GAP, sourceId),
+  );
 
 /**
- * The nearest Shabad before `beforeShabadId` that has verses.
+ * The nearest Shabad before `beforeShabadId` that has verses, within the same
+ * scripture. See {@link readNextShabad} for why the scripture is checked.
  *
  * @param {number} beforeShabadId Id of the Shabad currently at the window's head
- * @returns {Promise<{shabadId: number, verses: object[]}|null>} Null at the start of the source
+ * @returns {Promise<{shabadId: number, verses: object[]}|null>} Null at the start of the scripture
  */
 export const readPrevShabad = (beforeShabadId) =>
-  readShabadFrom(beforeShabadId - 1, -1, MAX_SHABAD_ID_GAP);
+  sourceOfShabad(beforeShabadId).then((sourceId) =>
+    readShabadFrom(beforeShabadId - 1, -1, MAX_SHABAD_ID_GAP, sourceId),
+  );

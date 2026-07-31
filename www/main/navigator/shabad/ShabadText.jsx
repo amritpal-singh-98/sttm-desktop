@@ -199,6 +199,9 @@ export const ShabadText = ({
   useEffect(() => {
     // In Akhand Paatth view the deck emits `show-line` for the centred verse as
     // it scrolls; emitting here too would fight it, so let the deck own overlay.
+    // `akhandpatt` is a dependency so that switching back re-emits the selected
+    // line: without it the overlay and live feed would sit on whichever line the
+    // reading last scrolled past until the operator picked another verse.
     if (!akhandpatt) {
       const overlayVerse = filterOverlayVerseItems(rawVerses, activeVerseId);
       ipcRenderer.send(
@@ -219,7 +222,7 @@ export const ShabadText = ({
         scrollToVerse(activeVerseId, filteredItems, virtuosoRef);
       }
     }
-  }, [rawVerses, activeShabadId, activeVerseId, sundarGutkaBaniId, ceremonyId]);
+  }, [rawVerses, activeShabadId, activeVerseId, sundarGutkaBaniId, ceremonyId, akhandpatt]);
 
   const getVerse = (direction) => {
     let verseIndex = null;

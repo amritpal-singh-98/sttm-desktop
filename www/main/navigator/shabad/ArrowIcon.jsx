@@ -52,11 +52,11 @@ const ArrowIcon = ({ paneId }) => {
    * where the last click was. The reading advances itself, so there is nothing
    * left for the arrows to do either.
    *
-   * Narrower than the deck's own `isInfiniteShabad`, which answers the different
-   * question of whether to keep loading Shabads; the conditions absent here are
-   * the ones this branch has already ruled out.
+   * Banis and ceremonies are finite, so they still step: this asks the same
+   * question as the deck's `isInfiniteShabad`, from the state the navigator has.
    */
-  const isInfiniteReading = akhandpatt && !isMiscSlide && !!activeVerseId;
+  const isInfiniteReading =
+    akhandpatt && !isMiscSlide && !!activeVerseId && !isSundarGutkaBani && !isCeremonyBani;
 
   const loadShabadAndSetVerses = (shabadId, setPane, currentPane, targetPaneId) =>
     banidb
@@ -89,6 +89,11 @@ const ArrowIcon = ({ paneId }) => {
       });
 
   const updatePaneShabad = (direction) => {
+    // Reachable without a click, through `shortcuts.nextShabad`, so the reading
+    // is checked here as well as in the render.
+    if (isInfiniteReading) {
+      return;
+    }
     // The viewer renders nothing but the misc slide while this is set, so leaving
     // it would silently swallow the click. See `viewer-entry-points.test.js`.
     if (isMiscSlide) {
@@ -149,6 +154,12 @@ const ArrowIcon = ({ paneId }) => {
     }
   }, [shortcuts]);
 
+  // Asked before the workspace is considered, so Multi Pane cannot reach the
+  // arrows by another route. Hiding them is not the whole guard: `updatePaneShabad`
+  // refuses as well, because `shortcuts.nextShabad` reaches it without a click.
+  if (isInfiniteReading) {
+    return null;
+  }
   if (currentWorkspace === i18n.t('WORKSPACES.MULTI_PANE')) {
     if (paneBani[paneId] === 'shabad') {
       return (
@@ -158,7 +169,7 @@ const ArrowIcon = ({ paneId }) => {
         </div>
       );
     }
-  } else if (activeShabadId && !isSundarGutkaBani && !isCeremonyBani && !isInfiniteReading) {
+  } else if (activeShabadId && !isSundarGutkaBani && !isCeremonyBani) {
     return (
       <>
         <i className="fa fa-arrow-circle-o-left" onClick={navigateVerseLeft}></i>

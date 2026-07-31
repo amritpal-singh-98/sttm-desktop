@@ -70,6 +70,16 @@ const HEIGHT_NEUTRAL_SETTINGS = [
   'liveFeed',
 ];
 
+/**
+ * Viewer settings the deck reads that cannot move a verse.
+ *
+ * The counterpart of `HEIGHT_NEUTRAL_SETTINGS` for the other store slice, and
+ * empty today: everything `ShabadDeck` takes from `viewerSettings` currently
+ * affects layout. It exists so that adding one is a decision rather than an
+ * omission.
+ */
+const HEIGHT_NEUTRAL_VIEWER_SETTINGS = [];
+
 const readSlideSubtree = () => {
   const files = fs
     .readdirSync(SLIDE_DIR)
@@ -115,6 +125,36 @@ describe('buildLayoutRevision', () => {
     );
   });
 
+  describe('container padding', () => {
+    // The only setting in either list that is an object rather than a number.
+    // Joined directly it renders as `[object Object]` for every value it can
+    // hold, so every padding would look identical to the anchor repair.
+    const padded = (edges) => ({ ...viewer, containerPadding: { ...edges } });
+    const DEFAULT_EDGES = { top: 20, right: 10, bottom: 20, left: 10 };
+
+    it('reaches the token at all', () => {
+      expect(buildLayoutRevision(base, padded(DEFAULT_EDGES))).not.toContain('[object Object]');
+    });
+
+    it('changes when a vertical edge moves, which translates every verse', () => {
+      expect(buildLayoutRevision(base, padded({ ...DEFAULT_EDGES, top: 60 }))).not.toBe(
+        buildLayoutRevision(base, padded(DEFAULT_EDGES)),
+      );
+    });
+
+    it('changes when a horizontal edge moves, which rewraps every verse', () => {
+      expect(buildLayoutRevision(base, padded({ ...DEFAULT_EDGES, left: 60 }))).not.toBe(
+        buildLayoutRevision(base, padded(DEFAULT_EDGES)),
+      );
+    });
+
+    it('is stable when the same edges arrive in a different key order', () => {
+      expect(buildLayoutRevision(base, padded({ left: 10, bottom: 20, right: 10, top: 20 }))).toBe(
+        buildLayoutRevision(base, padded(DEFAULT_EDGES)),
+      );
+    });
+  });
+
   it('ignores settings that do not affect layout', () => {
     const themed = { ...base, theme: 'dark', vishraamType: 'colored-words' };
     expect(buildLayoutRevision(themed, viewer)).toBe(buildLayoutRevision(base, viewer));
@@ -134,6 +174,34 @@ describe('LAYOUT_AFFECTING_VIEWER_SETTINGS', () => {
     expect(offered.size).toBeGreaterThan(0);
     offered.forEach((name) => {
       expect(LAYOUT_AFFECTING_VIEWER_SETTINGS).toContain(name);
+    });
+  });
+
+  /**
+   * The spacing axes are not the only viewer settings that move the deck --
+   * `containerPadding` is applied to the scrolled content itself, from
+   * `ShabadDeck` rather than from the Slide subtree, which is why scanning the
+   * subtree alone could never have caught it. So the deck's own viewer settings
+   * are partitioned here too.
+   */
+  it('classifies every viewer setting the deck reads', () => {
+    const deck = fs.readFileSync(path.join(VIEWER_DIR, 'ShabadDeck', 'ShabadDeck.jsx'), 'utf8');
+    const destructured = deck.match(
+      /const\s*\{([^}]*)\}\s*=\s*useStoreState\(\s*\(state\)\s*=>\s*state\.viewerSettings/,
+    );
+
+    expect(destructured).not.toBeNull();
+    const read = destructured[1]
+      .split(',')
+      .map((name) => name.trim())
+      .filter(Boolean);
+
+    expect(read.length).toBeGreaterThan(0);
+    read.forEach((name) => {
+      expect(
+        LAYOUT_AFFECTING_VIEWER_SETTINGS.includes(name) ||
+          HEIGHT_NEUTRAL_VIEWER_SETTINGS.includes(name),
+      ).toBe(true);
     });
   });
 });

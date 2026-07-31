@@ -1,10 +1,12 @@
 /**
  * Reading Shabads for the infinitely scrolling deck.
  *
- * The behaviour worth pinning here is gap tolerance. Shabad ids ascend but are
- * not contiguous, and treating a gap as the end of the source would silently
- * stall an unattended Akhand Paatth part-way through -- a failure that only
- * shows up hours into a real programme, so it has to be caught in a unit test.
+ * Two behaviours are worth pinning. Gap tolerance: Shabad ids ascend but are not
+ * contiguous, and treating a gap as the end would stall an unattended Akhand
+ * Paatth part-way through. Scripture boundaries: ids ascend across scriptures
+ * too, so a reading that ran on numerically would roll from the end of one into
+ * the start of another. Both failures only show up hours into a real programme,
+ * so they have to be caught here.
  */
 
 jest.mock('../../../www/main/banidb', () => ({ loadShabadSafe: jest.fn() }));
@@ -18,16 +20,31 @@ const {
   MAX_SHABAD_ID_GAP,
 } = require('../../../www/main/viewer/akhandpatt/shabad-feed');
 
+const verseRow = (shabadId, sourceId) => ({
+  ID: shabadId * 1000,
+  Gurmukhi: `verse ${shabadId}`,
+  ...(sourceId ? { Source: { SourceID: sourceId } } : {}),
+});
+
 /**
  * Serve a source whose only populated ids are those listed, so a gap is simply
- * an id that was left out.
+ * an id that was left out. Rows carry no `Source`, which doubles as the case
+ * where the DB does not supply one.
  */
 const sourceWith = (populatedIds) => {
   banidb.loadShabadSafe.mockImplementation((shabadId) =>
+    Promise.resolve(populatedIds.includes(shabadId) ? [verseRow(shabadId)] : []),
+  );
+};
+
+/**
+ * Serve ids that each belong to a named scripture, so a boundary is simply two
+ * ids whose sources differ.
+ */
+const scripturesById = (sourceIdByShabadId) => {
+  banidb.loadShabadSafe.mockImplementation((shabadId) =>
     Promise.resolve(
-      populatedIds.includes(shabadId)
-        ? [{ ID: shabadId * 1000, Gurmukhi: `verse ${shabadId}` }]
-        : [],
+      sourceIdByShabadId[shabadId] ? [verseRow(shabadId, sourceIdByShabadId[shabadId])] : [],
     ),
   );
 };
@@ -47,7 +64,8 @@ describe('readNextShabad', () => {
   it('reports the end of the source once the gap budget is spent', async () => {
     sourceWith([5540]);
     await expect(readNextShabad(5540)).resolves.toBeNull();
-    expect(banidb.loadShabadSafe).toHaveBeenCalledTimes(MAX_SHABAD_ID_GAP);
+    // The budget, plus the one lookup that establishes the origin's scripture.
+    expect(banidb.loadShabadSafe).toHaveBeenCalledTimes(MAX_SHABAD_ID_GAP + 1);
   });
 
   it('detaches verses from Realm rather than passing rows through', async () => {
@@ -60,6 +78,7 @@ describe('readNextShabad', () => {
       Translations: 't',
       Visraam: 'v',
       Shabads: [],
+      Source: { SourceID: 'G' },
     };
     banidb.loadShabadSafe.mockResolvedValue([row]);
     const { verses } = await readShabad(7);
@@ -74,6 +93,35 @@ describe('readNextShabad', () => {
   });
 });
 
+describe('scripture boundaries', () => {
+  // The one place in the DB where two scriptures meet with no gap to hide
+  // behind: Bhai Gurdas Singh Ji Vaaran ends at 41027, Bhai Gurdas Ji Vaaran
+  // begins at 41028.
+  const atTheJoin = { 41026: 'S', 41027: 'S', 41028: 'B', 41029: 'B' };
+
+  it('ends the reading rather than rolling into the next scripture', async () => {
+    scripturesById(atTheJoin);
+    await expect(readNextShabad(41027)).resolves.toBeNull();
+  });
+
+  it('ends the reading walking backwards too', async () => {
+    scripturesById(atTheJoin);
+    await expect(readPrevShabad(41028)).resolves.toBeNull();
+  });
+
+  it('still steps over a gap within one scripture', async () => {
+    // The check must not be so eager that it mistakes a gap for a boundary.
+    scripturesById({ 1639: 'G', 1641: 'G' });
+    await expect(readNextShabad(1639)).resolves.toMatchObject({ shabadId: 1641 });
+  });
+
+  it('reads on when the DB supplies no source to compare', async () => {
+    // Stopping early would strand a programme; the gap budget still bounds it.
+    sourceWith([10, 11]);
+    await expect(readNextShabad(10)).resolves.toMatchObject({ shabadId: 11 });
+  });
+});
+
 describe('readPrevShabad', () => {
   it('steps over a gap walking backwards', async () => {
     sourceWith([1639, 1641]);
@@ -85,7 +133,7 @@ describe('readPrevShabad', () => {
     // on every wheel-up rather than settling.
     sourceWith([]);
     await expect(readPrevShabad(1)).resolves.toBeNull();
-    expect(banidb.loadShabadSafe).not.toHaveBeenCalled();
+    expect(banidb.loadShabadSafe).not.toHaveBeenCalledWith(0);
   });
 });
 

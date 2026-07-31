@@ -28,7 +28,7 @@ export const InputContext = createContext();
 const Launchpad = () => {
   const { overlayScreen } = useStoreState((state) => state.app);
   const { shortcuts, isMiscSlide } = useStoreState((state) => state.navigator);
-  const { setShortcuts } = useStoreActions((state) => state.navigator);
+  const { setShortcuts, setIsMiscSlide } = useStoreActions((state) => state.navigator);
   const { setOverlayScreen } = useStoreActions((actions) => actions.app);
   const { currentWorkspace, defaultPaneId, akhandpatt, autoplayToggle } = useStoreState(
     (state) => state.userSettings,
@@ -141,7 +141,17 @@ const Launchpad = () => {
 
   const handleSpacebar = () => {
     if (akhandpatt) {
-      if (!isMiscSlide && overlayScreen === DEFAULT_OVERLAY) {
+      if (overlayScreen !== DEFAULT_OVERLAY) {
+        return;
+      }
+      if (isMiscSlide) {
+        // Space is how an operator puts a Quick Insert away without reaching for
+        // the mouse. In slide view that runs through the home verse, which also
+        // clears the slide; here the reading has its own position, possibly
+        // hours from the selected line, so only take the slide down. A second
+        // press starts the reading again.
+        setIsMiscSlide(false);
+      } else {
         setAutoplayToggle(!autoplayToggle);
       }
       return;

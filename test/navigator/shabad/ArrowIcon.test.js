@@ -111,4 +111,32 @@ describe('ArrowIcon', () => {
       expect(arrowCount({ navigator: { [flag]: true } })).toBe(0);
     },
   );
+
+  /**
+   * Multi Pane renders the arrows from a different branch. It reached them
+   * without consulting the reading at all, so the guard only held in the
+   * workspace it was written in.
+   */
+  describe('in Multi Pane', () => {
+    const MULTI_PANE = { userSettings: { currentWorkspace: 'WORKSPACES.MULTI_PANE' } };
+
+    it('offers both arrows on an ordinary Shabad pane', () => {
+      expect(arrowCount(MULTI_PANE)).toBe(2);
+    });
+
+    it('withdraws them while a reading is scrolling continuously', () => {
+      expect(arrowCount({ userSettings: { ...MULTI_PANE.userSettings, akhandpatt: true } })).toBe(
+        0,
+      );
+    });
+
+    it('offers them again for a finite bani, which the reading never continues', () => {
+      expect(
+        arrowCount({
+          userSettings: { ...MULTI_PANE.userSettings, akhandpatt: true },
+          navigator: { isSundarGutkaBani: true },
+        }),
+      ).toBe(2);
+    });
+  });
 });
