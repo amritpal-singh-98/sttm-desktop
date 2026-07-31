@@ -174,24 +174,15 @@ of those three rather than a fault in the module, so all three are asserted in
 
 ## Casting
 
-`user-settings.json` notes that this view is unavailable while casting, and
-upstream tried to enforce that by writing
-`slide-layout.display-options.akhandpaatt` when a cast session starts. Nothing
-has read that path since the store was introduced, so the enforcement has never
-once run: the note is a caveat to the operator, not a promise that the app will
-change the setting for them.
-
-Reviving it is not a rename. `akhandpatt` is persisted, so enforcing it means a
-cast session mutates a saved preference and has to hand it back afterwards -- and
-`cast-session-stopped` does not fire when the app quits, so quitting mid-cast
-would strand the operator's reading mode off across restarts. A dormant path that
-silently disables a persisted setting is worse than no path at all, so there is
-deliberately none; `test/viewer/akhandpatt/casting-leaves-the-setting-alone.test.js`
-holds that line.
-
-Doing it properly means suppressing the *view* without touching the *setting*, the
-way `akhandpattView` in `ShabadDeck` already handles misc slides. That belongs in
-a change that can actually exercise a Chromecast.
+`user-settings.json` warns the operator that this view is unavailable while
+casting. Nothing enforces it: upstream wrote `slide-layout.display-options.akhandpaatt`
+when a cast session started, and nothing has read that path since the store was
+introduced. It is left that way deliberately, because `akhandpatt` is persisted and
+`cast-session-stopped` does not fire when the app quits, so enforcement would strand
+the operator's reading mode off across restarts. Suppressing the *view* without
+touching the *setting* -- as `akhandpattView` already does for misc slides -- is the
+shape a fix should take, in a change that can exercise a Chromecast.
+`casting-leaves-the-setting-alone.test.js` holds the line meanwhile.
 
 ## What the frame loop costs
 
@@ -217,38 +208,15 @@ rounding error. A cache would have to be invalidated on every mount, prune,
 reflow and setting change -- the precise failure mode the window model exists to
 avoid -- to buy back nothing measurable.
 
-## Where the view modes live
-
-`akhandpatt` and `isMiscSlide` are two independent booleans that between them
-select one of three mutually exclusive things to draw. A single mode value
-would make that explicit and make the impossible combination unrepresentable,
-and every route into the viewer would stop having to remember to clear the
-flags by hand.
-
-That change does not belong to this feature. The flags are upstream, read by
-components this feature does not otherwise touch, and cleared by hand at sixteen
-call sites across the navigator, the addons and the shared slide hook --
-converting them would rewrite a large amount of code this feature only reads,
-for no change in behaviour. What it owes instead is that those sites stay
-correct, which `test/navigator/viewer-entry-points.test.js` asserts by walking
-the source rather than by listing the sites known today.
-
 ## Why the hook is one file
 
-`useAkhandpattScroll.js` is large, and deliberately so. Everything that can be
-reasoned about on its own has already been lifted out into the modules above:
-the window model, the database reads, the anchor arithmetic, the DOM contract,
-the reflow token, the tunables. Each of those is separately testable, and is
-separately tested.
-
-What is left is a single state machine over shared mutable refs -- is a gesture
-in progress, is a seek settling, is a load in flight, is this window following
-another -- where almost every effect has to consult almost all of them. Splitting
-it along the obvious seams (autoscroll, wheel, seek, just-in-time loading,
-cross-window sync) would not remove that coupling; it would move it into a bag of
-refs threaded through five hook signatures, and make the sequencing between them
-harder to see rather than easier. The size is a property of the problem, and the
-comments carry the reasoning that the file structure otherwise would.
+Everything that can be reasoned about on its own has been lifted out into the
+modules above, and is separately tested. What is left in `useAkhandpattScroll.js`
+is one state machine over shared mutable refs -- is a gesture in progress, is a
+seek settling, is a load in flight, is this window following another -- where
+almost every effect consults almost all of them. Splitting it along the obvious
+seams would thread those refs through five signatures rather than remove the
+coupling. There is a map of the file at the top of it.
 
 ## Debugging a scroll problem
 
