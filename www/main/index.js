@@ -2,7 +2,7 @@ const menu = require('./menu');
 const themeEditor = require('./theme_editor');
 const settings = require('./settings');
 
-const { syncViewerSettings } = require('./common/store/GlobalState');
+const { syncViewerState } = require('./common/store/GlobalState');
 
 /**
  * Check if the platform has a method and call if it is does
@@ -29,7 +29,7 @@ global.platform.ipc.on('sync-settings', () => {
 // for itself in `ViewerContent`, but the presentation window is opened by the
 // main process, which has no access to the settings. It asks here instead.
 global.platform.ipc.on('viewer-window-ready', () => {
-  syncViewerSettings();
+  syncViewerState();
 });
 module.exports = {
   menu,

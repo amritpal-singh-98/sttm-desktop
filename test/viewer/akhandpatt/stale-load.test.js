@@ -271,4 +271,122 @@ describe('a Shabad read that finishes after the reader has moved on', () => {
 
     expect(tracedEvents()).toContain('append');
   });
+
+  /**
+   * The three tests above all let the replacement seed finish before releasing
+   * the stale read. That is only one of the two orderings, and it is the safe
+   * one: by the time the stale result arrives the window has already been
+   * rebuilt, so the boundary it checks has moved and it discards itself.
+   *
+   * These hold the seed open as well, so the stale result lands in the gap
+   * between "the reader has chosen something else" and "the new window exists".
+   * In that gap the old window is still the current one, so a check against the
+   * window alone cannot tell the two readings apart.
+   */
+  describe('while the replacement reading is itself still loading', () => {
+    /** Lets `readShabad` be held open per seed id, so the gap can be entered. */
+    const deferSeed = () => {
+      const pending = new Map();
+      feed.readShabad.mockImplementation((shabadId) => {
+        const held = deferred();
+        pending.set(shabadId, () => held.settle({ verses: versesFor(shabadId) }));
+        return held.promise;
+      });
+      return {
+        release: async (shabadId) => {
+          await act(async () => {
+            pending.get(shabadId)();
+            await Promise.resolve();
+            await Promise.resolve();
+          });
+        },
+      };
+    };
+
+    /** `show` awaits the seed read, which is exactly what must not happen here. */
+    const choose = async (seedShabadId) => {
+      await act(async () => {
+        root.render(React.createElement(Harness, { seedShabadId }));
+      });
+    };
+
+    test('a stale append is discarded', async () => {
+      const next = deferred();
+      feed.readNextShabad.mockReturnValue(next.promise);
+
+      await show(100);
+      await readOn();
+      expect(feed.readNextShabad).toHaveBeenCalledWith(100);
+
+      const seeds = deferSeed();
+      await choose(200);
+      // eslint-disable-next-line no-underscore-dangle
+      window.__akhandLog = [];
+
+      await act(async () => {
+        next.settle({ shabadId: 101, verses: versesFor(101) });
+        await Promise.resolve();
+      });
+
+      expect(tracedEvents()).not.toContain('append');
+      await seeds.release(200);
+    });
+
+    /**
+     * The damaging variant. A stale read that reports the source has ended
+     * would latch the end flag, and nothing on the seed's success path clears
+     * it again -- so the replacement reading would scroll to the end of its own
+     * Shabad and stop there for good.
+     */
+    test('a stale end-of-source does not seal off the replacement reading', async () => {
+      const next = deferred();
+      feed.readNextShabad.mockReturnValue(next.promise);
+
+      await show(100);
+      await readOn();
+
+      const seeds = deferSeed();
+      await choose(200);
+
+      await act(async () => {
+        next.settle(null);
+        await Promise.resolve();
+      });
+
+      await seeds.release(200);
+      feed.readNextShabad.mockReturnValue(deferred().promise);
+      feed.readNextShabad.mockClear();
+      await readOn();
+
+      expect(feed.readNextShabad).toHaveBeenCalledWith(200);
+    });
+
+    /**
+     * The seed marks itself as loading so nothing else reads while the window
+     * is being built. A stale continuation settling in the gap must not clear
+     * that mark on the seed's behalf.
+     */
+    test('a stale read does not release the replacement seed\u2019s loading mark', async () => {
+      const next = deferred();
+      feed.readNextShabad.mockReturnValue(next.promise);
+
+      await show(100);
+      await readOn();
+
+      const seeds = deferSeed();
+      await choose(200);
+
+      await act(async () => {
+        next.settle({ shabadId: 101, verses: versesFor(101) });
+        await Promise.resolve();
+      });
+
+      feed.readNextShabad.mockClear();
+      await readOn();
+
+      // The window does not exist yet, so nothing may be read for it.
+      expect(feed.readNextShabad).not.toHaveBeenCalled();
+      await seeds.release(200);
+    });
+  });
 });

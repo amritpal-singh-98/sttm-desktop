@@ -29,12 +29,15 @@ global.platform = require('../../desktop_scripts');
  */
 
 /**
- * Push a `viewerSettings` change out to both deck instances -- the in-app preview
+ * Push a store change out to both deck instances -- the in-app preview
  * `<webview>` and, via the main process, the external presentation window -- so
  * the operator's pane and the sangat's screen stay laid out identically.
+ *
+ * `settingType` names the slice of the deck's own store to apply it to; see
+ * `ViewerState`, which mirrors these slices and generates the actions.
  */
-const broadcastViewerSetting = (actionName, payload) => {
-  const message = JSON.stringify({ payload, actionName, settingType: 'viewerSettings' });
+const sendToDecks = (settingType, actionName, payload) => {
+  const message = JSON.stringify({ payload, actionName, settingType });
 
   if (global.webview) {
     global.webview.send('update-viewer-setting', message);
@@ -44,6 +47,9 @@ const broadcastViewerSetting = (actionName, payload) => {
     global.platform.ipc.send('update-viewer-setting', message);
   }
 };
+
+const broadcastViewerSetting = (actionName, payload) =>
+  sendToDecks('viewerSettings', actionName, payload);
 
 const GlobalState = createStore({
   app: {
@@ -131,30 +137,75 @@ global.platform.ipc.on('userToken', (event, data) => {
 });
 
 /**
- * Replay the whole layout slice to a deck that has just become ready.
+ * The navigator fields a deck renders from.
+ *
+ * Navigator changes are pushed as they happen (see `createNavigatorSettings`),
+ * so a deck only ever holds what it was told after it existed. That is enough
+ * in the slide view, where the operator's next click brings a late window up to
+ * date within seconds. A continuous reading has no next click: it can run for
+ * hours untouched, so a deck that came up mid-reading -- a projector plugged in,
+ * a presentation window re-opened -- would sit at the built-in defaults, with no
+ * Shabad and no verse, and so render nothing at all until the reading ended.
+ *
+ * Only what the deck renders from is replayed. The rest of the navigator slice
+ * is the operator's own working state (search results, history, favourites) and
+ * has no bearing on what the sangat sees. `test/viewer/viewer-state-replay`
+ * keeps this list honest against what the viewer subtree actually reads.
+ */
+const VIEWER_NAVIGATOR_FIELDS = [
+  'activeShabadId',
+  'activePaneId',
+  'activeVerseId',
+  'verseSelectionNonce',
+  'isMiscSlide',
+  'isMiscSlideGurmukhi',
+  'isAnnouncement',
+  'miscSlideText',
+  'sundarGutkaBaniId',
+  'isSundarGutkaBani',
+  'ceremonyId',
+  'isCeremonyBani',
+  'minimizedBySingleDisplay',
+  'disabledContent',
+  'filteredBaniOptions',
+  'pane1',
+  'pane2',
+  'pane3',
+];
+
+/**
+ * Bring a deck that has just become ready up to date with the live session.
  *
  * Changes are pushed one at a time as they happen, so a deck created *after* an
- * adjustment never saw it and renders at the built-in defaults -- the operator's
- * pane and the sangat's screen laid out differently, which is exactly what
- * `broadcastViewerSetting` exists to prevent. Decks are created on demand (the
- * preview when the navigator mounts, the presentation window when the operator
- * opens it), so replaying on arrival is what closes that window.
+ * adjustment never saw it and starts at the built-in defaults -- the operator's
+ * pane and the sangat's screen showing different things, which is exactly what
+ * the broadcast exists to prevent. Decks are created on demand (the preview when
+ * the navigator mounts, the presentation window when the operator opens one, or
+ * when a display is plugged in), so replaying on arrival is what closes that
+ * window.
  *
- * Only layout is replayed. `quickToolsOpen` and `paddingToolsOpen` are the
- * operator's own panel state, meaningful solely to the deck drawing those
- * controls, and pushing them would open panels on the sangat's screen.
+ * Of the layout slice only layout is replayed: `quickToolsOpen` and
+ * `paddingToolsOpen` are the operator's own panel state, meaningful solely to
+ * the deck drawing those controls, and pushing them would open panels on the
+ * sangat's screen.
  *
  * Padding is per-edge, so it replays through the same `{ type, value }` payload
  * `PaddingTools` sends.
  */
-export const syncViewerSettings = () => {
-  const { containerPadding, verseSpacing, lineSpacing } = GlobalState.getState().viewerSettings;
+export const syncViewerState = () => {
+  const state = GlobalState.getState();
+  const { containerPadding, verseSpacing, lineSpacing } = state.viewerSettings;
 
   Object.entries(containerPadding).forEach(([type, value]) => {
     broadcastViewerSetting('setPadding', { type, value });
   });
   broadcastViewerSetting('setVerseSpacing', verseSpacing);
   broadcastViewerSetting('setLineSpacing', lineSpacing);
+
+  VIEWER_NAVIGATOR_FIELDS.forEach((field) => {
+    const actionName = `set${field.charAt(0).toUpperCase()}${field.slice(1)}`;
+    sendToDecks('navigator', actionName, state.navigator[field]);
+  });
 };
 
 export default GlobalState;

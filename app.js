@@ -815,11 +815,15 @@ ipcMain.on('show-line', (event, arg) => {
 
 // Akhand Paatth continuous scroll samples the centred line from every viewer
 // that renders the deck: the in-app preview and, when attached, the external
-// display. Treat the external display as the single source of truth so the
-// overlay is driven exactly once, falling back to the preview when no external
-// display is present.
+// display. The preview leads, for the same reason it leads the scroll position
+// below -- it is the deck the operator drives, it is always present, and the
+// external display is a mirror of it. Deriving the overlay from the mirror
+// instead would stop the OBS, socket and Zoom feeds whenever the mirror is
+// absent, blank, or still coming up, and a display plugged in mid-reading is
+// exactly when it is coming up. So the mirror's own emissions are dropped and
+// the preview's are broadcast.
 ipcMain.on('akhandpatt-overlay-line', (event, arg) => {
-  if (viewerWindow && event.sender !== viewerWindow.webContents) {
+  if (viewerWindow && event.sender === viewerWindow.webContents) {
     return;
   }
   broadcastOverlayLine(arg);

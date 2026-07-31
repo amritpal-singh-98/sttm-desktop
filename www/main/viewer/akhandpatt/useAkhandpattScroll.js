@@ -160,6 +160,21 @@ export const useAkhandpattScroll = ({
   layoutRevision,
 }) => {
   const modelRef = useRef(null);
+  /**
+   * Which reading a database read belongs to.
+   *
+   * A read that was started for one reading must not touch a different one, and
+   * the window alone cannot tell them apart: choosing a new Shabad marks the new
+   * seed and then waits for its own read, so for as long as that takes the old
+   * window is still the current one. A read returning in that gap sees the
+   * boundary it started from, unchanged, and concludes it is still current.
+   *
+   * So ownership is stamped rather than inferred. Every read captures this
+   * counter when it starts and abandons itself if the counter has moved on --
+   * including in `finally`, since releasing another reading's loading mark is
+   * itself enough to let a stale continuation through.
+   */
+  const readingGenerationRef = useRef(0);
   const loadingRef = useRef(false);
   const endedRef = useRef(false);
   // Mirrors of `loadingRef`/`endedRef` for the backward (top) direction, so a
@@ -427,9 +442,10 @@ export const useAkhandpattScroll = ({
     if (!overlayVerse || !Object.keys(overlayVerse).length) {
       return;
     }
-    // A dedicated channel (rather than `show-line`) lets the main process treat
-    // the external display as the single source of truth and ignore the in-app
-    // preview's duplicate emissions while both viewers scroll in lock-step.
+    // A dedicated channel (rather than `show-line`) lets the main process pick
+    // which deck drives the overlay: both scroll in lock-step, so only the
+    // operator's preview is broadcast and the external display's duplicate
+    // emissions are dropped.
     ipcRenderer.send(
       'akhandpatt-overlay-line',
       JSON.stringify({
@@ -684,11 +700,17 @@ export const useAkhandpattScroll = ({
       return;
     }
     loadingRef.current = true;
+    const generation = readingGenerationRef.current;
     readNextShabad(tailId)
       .then((next) => {
-        // Discard a stale load: if the window was reseeded while the DB read was
-        // in flight the tail id will have changed. A top-prune leaves the tail
-        // untouched, so this still allows a concurrent prune.
+        // Discard a stale load. The generation catches a read left over from a
+        // reading the operator has moved on from; the tail check additionally
+        // catches the window shifting under a read within one reading. A
+        // top-prune leaves the tail untouched, so this still allows a
+        // concurrent prune.
+        if (readingGenerationRef.current !== generation) {
+          return;
+        }
         if (lastShabadId(modelRef.current) !== tailId) {
           return;
         }
@@ -715,6 +737,9 @@ export const useAkhandpattScroll = ({
         traceScroll('appendFailed', { tailId, message: error && error.message });
       })
       .finally(() => {
+        if (readingGenerationRef.current !== generation) {
+          return;
+        }
         loadingRef.current = false;
       });
   };
@@ -745,11 +770,17 @@ export const useAkhandpattScroll = ({
       return;
     }
     loadingPrevRef.current = true;
+    const generation = readingGenerationRef.current;
     readPrevShabad(headId)
       .then((prev) => {
-        // Discard a stale load if the window head changed while the read was in
-        // flight (a reseed, or a concurrent prepend). A bottom prune leaves the
-        // head untouched, so this still allows a concurrent bottom prune.
+        // The forward loader's reasoning, mirrored: the generation catches a
+        // read left over from an abandoned reading, the head check catches the
+        // window shifting under a read within one reading (a concurrent
+        // prepend). A bottom prune leaves the head untouched, so this still
+        // allows a concurrent bottom prune.
+        if (readingGenerationRef.current !== generation) {
+          return;
+        }
         if (firstShabadId(modelRef.current) !== headId) {
           return;
         }
@@ -802,6 +833,9 @@ export const useAkhandpattScroll = ({
         traceScroll('prependFailed', { headId, message: error && error.message });
       })
       .finally(() => {
+        if (readingGenerationRef.current !== generation) {
+          return;
+        }
         loadingPrevRef.current = false;
       });
   };
@@ -895,6 +929,7 @@ export const useAkhandpattScroll = ({
     if (!akhandpatt) {
       modelRef.current = null;
       windowSeedRef.current = null;
+      readingGenerationRef.current += 1;
       setIsSeeding(false);
       cancelAnchorSettle();
       prependCompPendingRef.current = false;
@@ -922,6 +957,10 @@ export const useAkhandpattScroll = ({
         seedAttemptRef.current = { id: seedShabadId, attempts: 0 };
       }
       windowSeedRef.current = seedShabadId;
+      // A new reading starts here. Anything still in flight for the old one is
+      // now stale, whatever the window happens to look like when it returns.
+      readingGenerationRef.current += 1;
+      const generation = readingGenerationRef.current;
       endedRef.current = false;
       atStartRef.current = false;
       loadingRef.current = true;
@@ -957,7 +996,7 @@ export const useAkhandpattScroll = ({
       readShabad(loadShabadId)
         .then((seed) => {
           // Discard a superseded seed if a newer selection landed mid-read.
-          if (windowSeedRef.current !== seedShabadId) {
+          if (readingGenerationRef.current !== generation) {
             return;
           }
           if (!seed) {
@@ -995,18 +1034,22 @@ export const useAkhandpattScroll = ({
           });
         })
         .catch(() => {
-          if (windowSeedRef.current !== seedShabadId) {
+          if (readingGenerationRef.current !== generation) {
             return;
           }
           scheduleReseed();
         })
         .finally(() => {
+          if (readingGenerationRef.current !== generation) {
+            return;
+          }
           loadingRef.current = false;
         });
     } else {
       // Finite Akhand Paatth content -- the deck owns activeVerse, we only scroll it.
       modelRef.current = null;
       windowSeedRef.current = null;
+      readingGenerationRef.current += 1;
       lastCenterIdRef.current = null;
       forgetReadingPosition();
       setIsSeeding(false);
@@ -1630,7 +1673,23 @@ export const useAkhandpattScroll = ({
       // down so a manual nudge is gentle -- smaller impulses also read as smoother
       // at slow speeds, since each notch is its own ease curve.
       const step = normalizeWheelDeltaY(event, container.clientHeight);
-      wheelTargetRef.current = Math.min(maxScrollTop, Math.max(0, base + step));
+      const wish = base + step;
+      wheelTargetRef.current = Math.min(maxScrollTop, Math.max(0, wish));
+      // A wish outside the loaded range is the reader asking for Gurbani that
+      // is not in the window yet, and it has to be served here rather than in
+      // the glide below. The glide can only ask for more as a side-effect of
+      // moving, and at an edge there is nowhere to move: the target clamps to
+      // the position already held, so the glide finishes before it reaches its
+      // own load call. A Shabad shorter than the viewport never has room to
+      // move at all. The periodic loader would cover both, but it only runs
+      // while playing, and paused is where a reading starts.
+      if (infiniteRef.current) {
+        if (wish > maxScrollTop) {
+          loadNextShabad();
+        } else if (wish < 0) {
+          loadPrevShabad();
+        }
+      }
       if (wheelRafRef.current === null) {
         wheelRafRef.current = requestAnimationFrame(glide);
       }
