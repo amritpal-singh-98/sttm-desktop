@@ -1,25 +1,21 @@
 /**
  * Opt-in trace buffer for diagnosing Akhand Paatth infinite scroll.
  *
- * Continuous scroll is uniquely awkward to debug: the symptoms (a jump, a stall,
- * two screens drifting apart) are transient, happen mid-gesture, and vanish the
- * moment you pause to inspect anything. This records the deck's decisions as
- * they happen so they can be read back afterwards and lined up against what the
- * eye saw.
+ * The symptoms (a jump, a stall, two screens drifting apart) are transient and
+ * vanish the moment you pause to inspect anything, so the deck records its
+ * decisions as they happen. Inert unless switched on: one boolean check per call,
+ * no allocation.
  *
- * Inert unless switched on -- one boolean check per call, no allocation, nothing
- * written -- so it costs nothing in normal use.
- *
- * Usage, from the DevTools console of the viewer (or the `<webview>`):
+ * From the DevTools console of the viewer (or the `<webview>`):
  *
  *     window.__akhandDebug = true;   // start recording
  *     // ...reproduce the problem...
  *     copy(window.__akhandLog);      // timestamped events, newest 4000 kept
  *     window.__akhandDebug = false;  // stop
  *
- * Each entry is `{ t, event, ...data }` where `t` is `performance.now()` in ms
- * and `event` names the deck operation. Correlate `t` with a sampled `scrollTop`
- * trace to see exactly which operation moved the scroll position and by how much.
+ * Each entry is `{ t, event, ...data }`, where `t` is `performance.now()` in ms.
+ * Correlate `t` with a sampled `scrollTop` trace to see which operation moved the
+ * scroll position and by how much.
  *
  * The events, grouped by what they tell you:
  *
@@ -28,7 +24,7 @@
  * - Releasing memory behind the reader: `prune`, `pruneBottom`
  * - Holding the reader's place: `anchorComp`, `anchorSettle`
  * - Manual scrolling: `wheelResume`
- * - A frame that threw and was absorbed: `stepFailed`
+ * - A frame that threw and was absorbed: `stepFailed`, `syncFailed`
  */
 /* eslint-disable no-underscore-dangle */
 

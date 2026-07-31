@@ -102,6 +102,29 @@ const MAX_SEED_ATTEMPTS = 25;
  * smooth scroll and overlay sync but skips just-in-time loading -- the caller
  * keeps ownership of `activeVerse` for those and sets `infinite` false.
  *
+ * MAP. Roughly a third of this file is four frame loops and the state they share
+ * between frames, which is why it is one module rather than several (the README
+ * argues that at length). In reading order:
+ *
+ *   refs             Props mirrored into refs, so a loop reads the current speed
+ *                    or play state without being torn down and rebuilt.
+ *   requestSeek      Ask for a verse to be centred; the layout effect below does it.
+ *   the scroll writer `writeScrollPosition` is the only assignment to `scrollTop`
+ *                    in the file; everything else goes through `setScrollTop` or
+ *                    `moveScrollTopBy`, which keep the sub-pixel accumulator with it.
+ *   pinHeldAnchor    + a layout effect that re-pins the reader's line, before
+ *                    paint, whenever a setting reflows the deck.
+ *   the overlay      Which verse is on the centre line, and telling the app.
+ *   two settle loops One waits for a seek to land, one for a reflow to stop moving.
+ *   the window       Load the next/previous Shabad, prune the far one away.
+ *   seed effect      Build the window for a new Shabad.
+ *   selection effect Honour a deliberate click, remounting the line if it was pruned.
+ *   layout effect    Apply pending anchor compensation once the DOM has the verses.
+ *   autoscroll loop  Mounted only while playing.
+ *   anchor loop      Mounted whenever the deck is up: holds the centre line across
+ *                    reflows, and broadcasts it to the other window.
+ *   wheel handler    A momentary manual override of the autoscroll.
+ *
  * @param {object} params
  * @param {React.RefObject<HTMLElement>} params.containerRef The scrollable deck element
  * @param {React.RefObject<HTMLElement>} params.contentRef The verses' wrapper inside the deck
