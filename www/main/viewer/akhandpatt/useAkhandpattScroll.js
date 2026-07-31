@@ -1304,46 +1304,29 @@ export const useAkhandpattScroll = ({
     };
   }, [akhandpatt, isPlaying]);
 
-  // Holding the centre line: across viewport changes here, and across windows.
+  // Holds the centre line: across viewport changes here, and across windows.
   //
-  // These are one loop rather than two because they are one value. `heldAnchor`
-  // is both the content point pinned through a reflow and the content point
-  // broadcast to the projection, and it must be: during a repair the anchor is
-  // deliberately *not* re-read, so a separate mirror reading its own anchor would
-  // publish the mid-reflow position -- the very drift the repair exists to
-  // suppress -- and the projection would jump exactly when the preview did not.
-  // Splitting the concerns would mean two animation frame loops that have to
-  // agree on when one of them is holding, which is the coupling again with more
-  // moving parts.
+  // One loop, because `heldAnchor` is one value -- the content point pinned
+  // through a reflow is the same point broadcast to the projection. During a
+  // repair the anchor is deliberately not re-read, so anything reading its own
+  // anchor would publish the mid-reflow position, which is the drift the repair
+  // exists to suppress.
   //
-  // Both windows mount this hook and run the same loop, so during autoplay they
-  // already advance through the same Gurbani at the same rate -- speed is
-  // expressed in verses/second precisely so that holds across their very
-  // different layouts. What they cannot agree on unaided is anything done by
-  // hand: a wheel nudge back to the Granthi's line moves the preview alone, and
-  // that offset would never heal.
+  // Both windows mount this hook and run the same loop, so autoplay alone keeps
+  // them together: speed is in verses/second precisely so it survives their very
+  // different typography. What they cannot agree on unaided is anything done by
+  // hand -- a wheel nudge back to the Granthi's line moves the preview only, and
+  // that offset would never heal. So the preview broadcasts the content point on
+  // its centre line and the projection puts that point on its own; the frames in
+  // between are the follower's own loop, already running the same speed.
   //
-  // So the preview broadcasts the content point on its centre line and the
-  // external display puts that same point on its own centre line. Position is
-  // therefore always the operator's, asserted every sync interval; the frames in
-  // between are covered by the follower's own loop, which runs the same speed
-  // setting and so is already where the next anchor is about to put it. That
-  // makes the projection a true mirror yet still smooth, and heals every source
-  // of divergence -- manual scrolling, residual velocity error, a dropped frame --
-  // through one mechanism rather than a special case for each.
-  //
-  // The anchor is sent on every interval, not only when the preview has moved.
-  // The follower coasts between anchors, so silence is not "stay put" to it -- it
-  // is "carry on", and the preview holds still for a beat after every wheel
-  // gesture while the autoscroll hand-back settles. Asserting unconditionally
-  // bounds the follower's coasting error to a single interval instead of the
-  // whole hold, which is the difference between an invisible correction and a
-  // visible drift-then-snap on the projection. The cost is a few dozen tiny
-  // messages a second, only ever when the Akhand Paatth deck is on screen.
-  //
-  // The main process routes the broadcast, since it is the only component that
-  // knows the window topology; this side sends and listens, and a window
-  // that is being told where to scroll stops broadcasting its own position.
+  // Sent every interval, not only when the preview has moved. The follower
+  // coasts between anchors, so silence reads as "carry on", not "stay put" --
+  // and the preview does hold still for a beat after each wheel gesture. Sending
+  // unconditionally bounds the follower's coasting error to one interval rather
+  // than the whole hold. The main process routes it, being the only component
+  // that knows the window topology, and a window that is being told where to
+  // scroll stops broadcasting its own position.
   useEffect(() => {
     if (!akhandpatt) {
       return undefined;
@@ -1427,33 +1410,26 @@ export const useAkhandpattScroll = ({
     let repairStableFrames = 0;
 
     const syncFrame = (timestamp) => {
-      // Hold the centre line across viewport changes. The whole deck is sized in
-      // `vh`, so docking the navigator panel, switching between Single-Display
-      // and Presentation, or resizing the window reflows every verse -- while
+      // Hold the centre line across viewport changes. The deck is sized in `vh`,
+      // so docking the navigator panel, switching between Single-Display and
+      // Presentation, or resizing the window reflows every verse -- while
       // `scrollTop` is a raw pixel count that survives the reflow pointing at
-      // different Gurbani. Restoring the content point we were holding keeps the
-      // reader's place.
+      // different Gurbani.
       //
-      // The repair has to outlast the resize itself. Measured across a workspace
-      // switch, the deck reaches its final size several frames before the verses
-      // finish reflowing into it (`scrollHeight` kept shrinking for ~230ms
-      // afterwards), and handing straight back to "re-read the anchor" the
-      // moment the size held still let the Gurbani slide out from under the
-      // centre line unopposed -- eight verses adrift. So a size change opens a
-      // repair window that stays open, re-pinning every frame, until the layout
-      // has actually settled: `scrollHeight` steady for
+      // The repair has to outlast the resize. Measured across a workspace switch,
+      // the deck reaches its final size several frames before the verses finish
+      // reflowing into it (`scrollHeight` kept shrinking for ~230ms afterwards),
+      // and handing back the moment the size held still let the Gurbani slide out
+      // from under the centre line -- eight verses adrift. So a size change opens
+      // a window that re-pins every frame until `scrollHeight` is steady for
       // `ANCHOR_SETTLE_STABLE_FRAMES`, or the `VIEWPORT_REPAIR_MAX_MS` backstop.
-      // While it is open the anchor is deliberately not re-read, so the same
-      // content point stays pinned for the whole transition -- including the CSS
-      // animation, which changes the size on every frame -- rather than being
-      // corrected once at the end.
+      // The anchor is not re-read while it is open, so one content point stays
+      // pinned for the whole transition, CSS animation included.
       //
-      // A settings-driven reflow (line spacing, font size, a content toggle)
-      // needs exactly the same treatment but changes only the content's height,
-      // not the container's, so the caller signals it explicitly
-      // (`layoutRevision`) rather than it being inferred from `scrollHeight` --
-      // which also moves on every just-in-time load and prune, and those carry
-      // their own compensation that this must not fight.
+      // A settings-driven reflow needs the same treatment but changes only the
+      // content's height, so the caller signals it (`layoutRevision`) rather than
+      // it being inferred from `scrollHeight` -- which also moves on every load
+      // and prune, and those carry their own compensation this must not fight.
       const width = container.clientWidth;
       const height = container.clientHeight;
       const { scrollHeight } = container;
@@ -1485,22 +1461,17 @@ export const useAkhandpattScroll = ({
         heldAnchorRef.current = readScrollAnchor(container) || heldAnchorRef.current;
       }
 
-      // Broadcast the anchor, so the projection can converge on it. Every frame:
-      // the projection predicts the gaps between anchors using the same speed
-      // setting, so during autoplay each one arrives where the projection was
-      // already heading and the correction is invisible. The gap only shows when
-      // the two are moving at different rates -- during a wheel gesture, where
-      // the preview glides many times faster than the shared speed, and in the
-      // hand-back pause afterwards, where the preview holds still while the
-      // follower is still coasting. Then the projection is chasing a target only
-      // as fresh as the last anchor.
+      // Broadcast the anchor every frame. The projection predicts the gaps using
+      // the same speed setting, so during autoplay each anchor arrives where it
+      // was already heading and the correction is invisible. The gap only shows
+      // when the two move at different rates: a wheel gesture, where the preview
+      // glides many times faster, and the hand-back pause after it.
       //
       // Rate-limiting this to a nominal frame was measured to be worse than
       // useless: at 60Hz it never fired, and above 60Hz it fired the wrong way,
       // holding a 144Hz display to every third frame -- a *lower* anchor rate
-      // than a 60Hz display gets. What it was guarding is not worth guarding:
-      // sending costs 0.0022ms and receiving 0.059ms, so even at 144Hz the whole
-      // path is under 1% of a projection thread that measures 89% idle.
+      // than a 60Hz display gets. Sending costs 0.0022ms and receiving 0.059ms,
+      // so even at 144Hz the path is under 1% of a thread measured 89% idle.
       //
       // A follower's position is not its own to publish.
       if (isFollowing()) {
