@@ -1469,6 +1469,12 @@ export const useAkhandpattScroll = ({
         // two writers on `scrollTop`, this one and the scroll loop, and the
         // projection would visibly lurch around a position both windows already
         // agree on. Hand the loop the target and let it converge.
+        //
+        // Paused, there is no loop to hand it to, so the position is taken
+        // directly. That branch still runs on every anchor, which is every
+        // frame, because it is also what repairs a follower whose layout moved
+        // under it while nothing was scrolling. Skipping an anchor that resolves
+        // to where the float already sits would skip exactly that repair.
         const drifting =
           isPlayingRef.current &&
           Math.abs(target - scrollTopFloatRef.current) < container.clientHeight * SYNC_SNAP_RATIO;

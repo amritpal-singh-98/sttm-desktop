@@ -46,12 +46,10 @@ describe('closing on the window being mirrored', () => {
   });
 
   it('never reverses the reading while it is scrolling', () => {
-    // The coarser of the two guarantees, kept separate because it fails for a
-    // different reason and so says something different when it does. Direction
-    // is categorical: a reader watching the Gurbani move *backwards* has seen a
-    // bug, whatever the pace was. Pace is a matter of degree. If both go red the
-    // correction is swamping the motion; if only the pace test goes red the
-    // motion still leads and only its evenness has regressed.
+    // A reader watching the Gurbani move backwards has seen a bug whatever the
+    // pace was, so this stays separate from the pace test above: if both go red
+    // the correction is swamping the motion, and if only the pace test does,
+    // the motion still leads and only its evenness has regressed.
     const stepPerFrame = 3.33;
     let position = 0;
     let leader = 0;

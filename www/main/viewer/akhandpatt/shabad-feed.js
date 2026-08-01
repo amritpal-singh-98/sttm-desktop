@@ -67,27 +67,16 @@ const materializeVerses = (rows) => Array.from(rows || []).map(materializeVerse)
 /**
  * Which scripture a Shabad belongs to, read straight off the Realm row.
  *
- * Not part of `VERSE_DISPLAY_FIELDS`: nothing renders it. It is read here and
- * discarded, so it never reaches React state.
- *
- * @param {object[]} rows Verse rows as returned by the DB
- * @returns {string|null} The source id, or null when the DB does not supply one
+ * Not part of `VERSE_DISPLAY_FIELDS`: nothing renders it, so it is read here and
+ * discarded rather than reaching React state. Null when the DB does not supply
+ * one.
  */
 const sourceIdOf = (rows) => {
   const first = rows && rows[0];
   return (first && first.Source && first.Source.SourceID) || null;
 };
 
-/**
- * True when two Shabads are known to belong to different scriptures.
- *
- * An unknown source never counts as a difference. A reading that stops early is
- * a worse failure than one that runs on, and the gap budget still bounds it.
- *
- * @param {string|null} a
- * @param {string|null} b
- * @returns {boolean}
- */
+/** An unknown source never counts as a difference. See {@link readNextShabad}. */
 const inDifferentScriptures = (a, b) => a !== null && b !== null && a !== b;
 
 /**
@@ -121,26 +110,20 @@ const readShabadFrom = (candidateId, step, remainingTries, withinSourceId) => {
 /**
  * The scripture a Shabad belongs to.
  *
- * One indexed lookup, once per Shabad boundary, which at reading pace is a few
- * times an hour. Carrying the source on the window model instead would save it,
- * at the cost of threading a new field through the model and every call site;
- * the rule is cheaper to keep whole, in the one module that decides what
- * continues a reading.
- *
- * @param {number} shabadId
- * @returns {Promise<string|null>}
+ * One indexed lookup per Shabad boundary, which at reading pace is a few times
+ * an hour. Carrying the source on the window model would save it, at the cost
+ * of threading a new field through the model and every call site; the rule is
+ * cheaper to keep whole, in the one module that decides what continues a
+ * reading.
  */
 const sourceOfShabad = (shabadId) => banidb.loadShabadSafe(shabadId).then(sourceIdOf);
 
 /**
- * The Shabad with exactly this id.
+ * The Shabad with exactly this id, or null if it has no verses.
  *
  * Seeding uses this rather than the continuation readers: the reader chose a
  * specific Shabad, so landing on a neighbouring one would be wrong. An empty
  * result is the caller's cue to retry, not to move on.
- *
- * @param {number} shabadId
- * @returns {Promise<{shabadId: number, verses: object[]}|null>} Null if it has no verses
  */
 export const readShabad = (shabadId) =>
   banidb.loadShabadSafe(shabadId).then((rows) => {
@@ -150,7 +133,7 @@ export const readShabad = (shabadId) =>
 
 /**
  * The next Shabad after `afterShabadId` that has verses, within the same
- * scripture.
+ * scripture. Null at the end of it.
  *
  * Ids ascend across scriptures as well as within them, so a reading that ran on
  * numerically would roll out of one and into the next. Two of the sources
@@ -162,9 +145,6 @@ export const readShabad = (shabadId) =>
  * When the DB supplies no source id the check is skipped rather than blocking:
  * a reading that stops early is a worse failure than one that runs on, and the
  * gap budget still bounds it.
- *
- * @param {number} afterShabadId Id of the Shabad currently at the window's tail
- * @returns {Promise<{shabadId: number, verses: object[]}|null>} Null at the end of the scripture
  */
 export const readNextShabad = (afterShabadId) =>
   sourceOfShabad(afterShabadId).then((sourceId) =>
@@ -173,10 +153,8 @@ export const readNextShabad = (afterShabadId) =>
 
 /**
  * The nearest Shabad before `beforeShabadId` that has verses, within the same
- * scripture. See {@link readNextShabad} for why the scripture is checked.
- *
- * @param {number} beforeShabadId Id of the Shabad currently at the window's head
- * @returns {Promise<{shabadId: number, verses: object[]}|null>} Null at the start of the scripture
+ * scripture. Null at the start of it. See {@link readNextShabad} for why the
+ * scripture is checked.
  */
 export const readPrevShabad = (beforeShabadId) =>
   sourceOfShabad(beforeShabadId).then((sourceId) =>
