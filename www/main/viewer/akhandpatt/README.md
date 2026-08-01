@@ -184,9 +184,12 @@ the scroll position and by how much.
 ## Tests
 
 `test/viewer/akhandpatt/` covers the anchor round-trip, the window model and the
-speed/timing contracts. They run under Node rather than jsdom: jsdom
-implements no layout, so every geometry assertion would pass without proving the
-behaviour. The suites use an explicit fake deck (`deck-fixture.js`) instead.
+speed/timing contracts. Most of those suites run under Node rather than jsdom:
+jsdom implements no layout, so a geometry assertion would pass there without
+proving the behaviour. Those suites use an explicit fake deck (`deck-fixture.js`)
+instead. The suites that drive the real hook do need a DOM and opt into jsdom
+with a `@jest-environment jsdom` docblock, supplying geometry themselves and
+pumping the animation queue by hand so frame ordering is deterministic.
 
 Two suites sit outside that folder, because what they guard is not scroll
 arithmetic:

@@ -24,8 +24,8 @@ jobs:
       # `npm ci` rather than `npm install` so this job also proves the lockfile:
       # it installs strictly from it and verifies every integrity hash.
       #
-      # The suite is pure JavaScript -- jest, eslint and htmlhint, with `electron`
-      # mocked where a module under test imports it. Skipping install scripts
+      # The suite is pure JavaScript (jest, eslint and htmlhint, with `electron`
+      # mocked where a module under test imports it). Skipping install scripts
       # therefore skips only the native rebuild (realm, mdns) that the packaging
       # workflows need and these tests do not, which keeps this job quick and
       # keeps a red cross here meaning a real failure.
