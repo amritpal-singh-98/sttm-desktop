@@ -3,23 +3,33 @@
  *
  * Three concerns live here rather than in the scroll hook: detaching rows from
  * Realm before they reach React state, stepping over unused Shabad ids so that
- * a gap in the source is not mistaken for its end, and stopping at the end of
- * the scripture the reading started in.
+ * a hole in the numbering is not mistaken for the end of a source, and stopping
+ * when the ids run on into a different scripture.
  *
- * Shabad ids ascend through a source but are not contiguous. The SGGS has a
- * handful of unused ids (the first at 1640, a little under a third of the way
- * through), and asking for one returns no verses. Reading that as the end of
- * the source would strand an unattended Akhand Paatth mid-programme, so a short
- * run of empty ids is stepped over before the source is taken to have ended.
+ * Shabad ids ascend, but a source does not own one unbroken run of them. The
+ * SGGS skips 1640 and 4196, and asking for an unused id returns no verses;
+ * reading that as the end of the source would strand an unattended Akhand
+ * Paatth mid-programme, so a short run of empty ids is stepped over. Sources
+ * also interleave, so an id that does exist may belong to another scripture,
+ * which ends the reading instead of continuing it.
  */
 
 const banidb = require('../../banidb');
 
 /**
  * How many consecutive empty ids to step over before concluding that the source
- * has ended. Every known gap in the SGGS is a single id, so this is generous;
- * it only needs to be small enough that the true end of the source is still
- * reached promptly. Each probe is one indexed lookup (~1ms).
+ * has ended.
+ *
+ * Its whole job is the two holes in the SGGS, at 1640 and 4196. Both are a
+ * single id, and no other gap exists below 5540, so ten is already generous.
+ * Dasam Bani's body, 7402 to 12808, has no holes at all. A probe costs about
+ * 0.065ms, so the budget is spent in well under a millisecond and only at the
+ * end of a source.
+ *
+ * Widening it would not extend any reading. Where a reading stops short it is
+ * because the next populated id belongs to a different source, which the
+ * scripture check rejects however much budget is left; see
+ * `Reading past a wide gap` in the README.
  */
 export const MAX_SHABAD_ID_GAP = 10;
 
@@ -143,10 +153,11 @@ export const readShabad = (shabadId) =>
  * scripture.
  *
  * Ids ascend across scriptures as well as within them, so a reading that ran on
- * numerically would roll out of one and into the next. Most scriptures are
- * separated by a gap far wider than `MAX_SHABAD_ID_GAP`, which hides this,
- * but not all of them are: Bhai Gurdas Singh Ji Vaaran ends at 41027 and Bhai
- * Gurdas Ji Vaaran begins at 41028, with no gap at all.
+ * numerically would roll out of one and into the next. Two of the sources
+ * interleave with no gap at all: Bhai Gurdas Singh Ji Vaaran holds 41000 to
+ * 41027, inside the wider range held by Bhai Gurdas Ji Vaaran, and 41028
+ * belongs to the latter. Only the source check keeps a reading of one out of
+ * the other.
  *
  * When the DB supplies no source id the check is skipped rather than blocking:
  * a reading that stops early is a worse failure than one that runs on, and the
@@ -154,7 +165,8 @@ export const readShabad = (shabadId) =>
  *
  * @param {number} afterShabadId Id of the Shabad currently at the window's tail
  * @returns {Promise<{shabadId: number, verses: object[]}|null>} Null at the end of the scripture
- */ export const readNextShabad = (afterShabadId) =>
+ */
+export const readNextShabad = (afterShabadId) =>
   sourceOfShabad(afterShabadId).then((sourceId) =>
     readShabadFrom(afterShabadId + 1, 1, MAX_SHABAD_ID_GAP, sourceId),
   );

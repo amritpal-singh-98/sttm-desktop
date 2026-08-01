@@ -91,9 +91,10 @@ describe('readNextShabad', () => {
 });
 
 describe('scripture boundaries', () => {
-  // The one place in the DB where two scriptures meet with no gap to hide
-  // behind: Bhai Gurdas Singh Ji Vaaran ends at 41027, Bhai Gurdas Ji Vaaran
-  // begins at 41028.
+  // Two sources interleave in the DB: Bhai Gurdas Singh Ji Vaaran holds 41000
+  // to 41027, inside the 40001 to 41711 held by Bhai Gurdas Ji Vaaran, and
+  // 41028 belongs to the latter. No gap separates them, so the source check is
+  // the only thing keeping a reading of one out of the other.
   const atTheJoin = { 41026: 'S', 41027: 'S', 41028: 'B', 41029: 'B' };
 
   it('ends the reading rather than rolling into the next scripture', async () => {
@@ -116,6 +117,27 @@ describe('scripture boundaries', () => {
     // Stopping early would strand a programme; the gap budget still bounds it.
     sourceWith([10, 11]);
     await expect(readNextShabad(10)).resolves.toMatchObject({ shabadId: 11 });
+  });
+
+  it('covers the block it started in, not every id the source owns', async () => {
+    // Sources interleave. Bhai Gurdas Ji Vaaran owns 41028, but 41000 to 41027
+    // in between belong to Bhai Gurdas Singh Ji Vaaran, and the reading ends
+    // there. The intervening id is inside the gap budget, so the scripture
+    // check is unambiguously what ended it.
+    scripturesById({ 40913: 'B', 40915: 'S', 41028: 'B' });
+    await expect(readNextShabad(40913)).resolves.toBeNull();
+    expect(40915 - 40913).toBeLessThan(MAX_SHABAD_ID_GAP);
+  });
+
+  it('stops at the end of the SGGS instead of reaching its curated extracts', async () => {
+    // Anand Sahib and Japji Sahib are indexed at 333375 and above under the
+    // SGGS's own SourceID, for the Banis feature. They are Gurbani the reader
+    // has already passed, so a completed reading must end at 5540. The source
+    // check cannot tell them apart, because the source is the same; only the
+    // distance does. This is what an exact "next id in this source" query would
+    // have to account for.
+    scripturesById({ 5540: 'G', 333375: 'G' });
+    await expect(readNextShabad(5540)).resolves.toBeNull();
   });
 });
 

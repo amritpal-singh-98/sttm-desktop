@@ -4,11 +4,12 @@ Continuous "teleprompter" scrolling for Akhand Paatth view: the Gurbani flows
 smoothly past a centre line and runs on into the next Shabad indefinitely,
 instead of the reader clicking from slide to slide.
 
-Reached from `ShabadDeck`, which drives `useAkhandpattScroll` only when the
-`akhandpatt` user setting is on but computes `layout-revision` on every render,
-and from `AutoPlayIcon`, which reads `scroll-config.js` so that its slider and
-the scroll loop cannot disagree about the speed bounds. `module-boundary.test.js`
-holds the boundary to exactly those three imports.
+Reached from two places only. `ShabadDeck` imports `useAkhandpattScroll`, which
+it drives when the `akhandpatt` user setting is on, and `layout-revision`, which
+it computes on every render. `AutoPlayIcon` imports `scroll-config`, so its
+slider and the scroll loop cannot disagree about the speed bounds.
+`module-boundary.test.js` holds the boundary to exactly those three imports and
+fails on a fourth.
 
 This folder is logic only. The controls the operator sees are components in
 `viewer/Slide/`: `AutoPlayIcon` (play/pause, speed) and `SpacingTools`. The
@@ -23,7 +24,7 @@ boxes and both spacing axes) and `src/scss/viewer/shabad-deck/_shabad-deck.scss`
 | Gurbani       | The scripture itself; the text being displayed.                                                                                                                                 |
 | Shabad        | One composition. The unit the database indexes and this feature loads and drops. Lengths vary enormously, from two verses to several hundred.                                   |
 | Verse         | One line of a Shabad, and the unit everything here measures: a `verseId` identifies it, `data-verseid` marks its element, and the scroll anchor is expressed against it.        |
-| SGGS          | Sri Guru Granth Sahib, the scripture read continuously during an Akhand Paatth. Its Shabads run `1..5540`. Reading stays inside whichever scripture it began in, so it stops at 5540 rather than running on into Dasam Bani.                   |
+| SGGS          | Sri Guru Granth Sahib, the scripture read continuously during an Akhand Paatth. Its Shabads run `1..5540`, skipping 1640 and 4196. A reading stops at 5540 rather than running on into Dasam Bani.                                             |
 | Bani          | A named, finite selection: Japji Sahib, Rehras Sahib, a ceremony. Also loaded into the deck, but it _ends_: there is no "next", so infinite scrolling is off for these.         |
 | Akhand Paatth | An unbroken cover-to-cover reading of SGGS, taking around 48 hours in relay. The reason this feature exists.                                                                    |
 | Sangat        | The congregation, watching the projection.                                                                                                                                      |
@@ -35,7 +36,7 @@ boxes and both spacing axes) and `src/scss/viewer/shabad-deck/_shabad-deck.scss`
 | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `useAkhandpattScroll.js` | Owns the scroll loop, mouse wheel handling, seeking to a line, just-in-time loading and pruning, and cross-window sync. The helpers below keep this file focused on behaviour rather than arithmetic.                                                           |
 | `shabad-window.js`       | Pure model of the loaded window of Shabads (append / prepend / drop), with no DOM or React. Unit-tested.                                                                                                                                                        |
-| `shabad-feed.js`         | The only place that reads Shabads from the database. Turns Realm rows into plain objects and bridges the gaps in the ShabadID sequence, so "the next Shabad" means the next one that exists.                                                                    |
+| `shabad-feed.js`         | The only place that reads Shabads from the database. Turns Realm rows into plain objects, keeps a reading inside the source it began in, and steps over unused ids so that a gap is not mistaken for the end. See "Reading past a wide gap".   |
 | `scroll-config.js`       | Every tunable constant, each with the reasoning (and usually the measurement) behind its value, plus the speed model. Read this before changing a number.                                                                                                       |
 | `scroll-anchor.js`       | Converts a scroll position to a _content_ anchor (`{ verseId, fraction }`) and back, so the preview and the projection can agree on a line despite laying it out at very different sizes.                                                                       |
 | `scroll-motion.js`       | The arithmetic of moving smoothly: how hard to correct towards the window being mirrored, and how to express a position that is not a whole number of pixels. Both were bugs visible only on a projector; both reduce to functions that can be pinned by tests. |
@@ -123,10 +124,48 @@ leave Akhand Paatth view. All three are asserted in
 ## The frame loop
 
 The scroll step and the anchor loop are separate `requestAnimationFrame`
-callbacks, so style is recalculated twice per frame; merging them would halve
-that. Profiling did not flag the frame loop, so the loops stay separate and
-`verse-elements.js` re-runs `querySelectorAll` each frame instead of caching a
-node list that every mount, prune, reflow and setting change would invalidate.
+callbacks, so style is recalculated twice per frame. Merging them would halve
+that, and would also give the two a fixed order rather than whatever order the
+browser happens to register them in. The order turns out not to matter: the two
+loops were shown to land in the same place whichever runs first, in
+`scroll-motion.test.js` under "two loops moving the deck in the same frame", so
+merging them would buy one style recalculation per frame and nothing else. They
+stay separate, and `verse-elements.js` re-runs `querySelectorAll` each frame
+rather than caching a node list that every mount, prune, reflow and setting
+change would invalidate.
+
+## Reading past a wide gap
+
+Shabad ids ascend, but a source does not own one unbroken run of them. Along the
+ascending id space the source changes ten times, so most sources hold several
+blocks with other sources' blocks in between. A reading stops when the next
+populated id belongs to a different source, which means it covers the block it
+started in.
+
+For the two sources anyone reads continuously that is the whole thing. The
+SGGS is one block, 1 to 5540, and Dasam Bani is one block, 7402 to 12808. Three
+smaller sources are split, and a reading of them ends at the first block
+boundary:
+
+| Source                                     | Reading stops at | Reached | Source holds |
+| ------------------------------------------ | ---------------- | ------- | ------------ |
+| Bhai Nand Lal Ji Vaaran                    | 30081            | 81      | 597          |
+| Codes of Conduct and Other Panthic Sources | 31040            | 37      | 56           |
+| Bhai Gurdas Ji Vaaran                      | 40913            | 911     | 1595         |
+
+`MAX_SHABAD_ID_GAP` does not cause this and widening it does not help: the ids
+beyond each of those boundaries exist and are populated, they simply belong to
+another source. None of the three is read as an Akhand Paatth, and the operator
+can open the next Shabad by hand and carry on, so this is a known limit rather
+than a fault being worked around.
+
+Closing it means asking the database for the next id in a given source rather
+than probing forward. That is one query, but it is not a drop-in replacement:
+each source also carries a few curated extracts of Gurbani the reader has
+already passed, indexed far above its body for the Banis feature. The SGGS has
+four, the nearest at 333375, which is Anand Sahib. An exact next-id query would
+carry a completed reading of the SGGS into them instead of ending it at 5540,
+so it would have to be paired with a rule that recognises them.
 
 ## Debugging a scroll problem
 
@@ -154,8 +193,9 @@ arithmetic:
 
 - `test/navigator/viewer-entry-points.test.js`: every route into the viewer
   leaves the mode flags in a state the deck will actually draw. It reads source
-  and matches every caller that switches on a content source, so a newly added
-  route that forgets the flag fails the test.
+  and matches the callers that switch on a content source, so a new route
+  written the same way as the existing ones fails the test if it forgets the
+  flag. A route that reached the store some other way would not be seen.
 - `test/launchpad/reading-keys.test.js`: the arrow keys step verses in the slide
   view and do nothing during a continuous reading; Space asks for the home verse
   in the slide view, plays and pauses a reading, and puts a Quick Insert away
