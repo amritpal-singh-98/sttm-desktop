@@ -6,14 +6,12 @@ const path = require('path');
  *
  * A deck is a separate renderer with its own copy of the store, kept in step by
  * one-way messages sent as things change. A deck created after a change has
- * missed it, and would stay at the built-in defaults until the next change
- * happened to arrive -- showing the operator's pane and the sangat's screen
- * different things. `syncViewerState` closes that window by replaying on
- * arrival.
+ * missed it and would keep the built-in defaults until the next change. This
+ * could leave the operator's pane and the sangat's screen different;
+ * `syncViewerState` closes that window by replaying on arrival.
  *
- * What it replays is an explicit list, and an explicit list drifts: adding a
- * setting without adding it here is silent. This asserts both halves stay in
- * step with what the viewer actually declares and reads.
+ * What it replays is an explicit list. This compares the replay with the
+ * settings the viewer declares and the matched navigator fields it reads.
  *
  * Read from source rather than imported because `GlobalState` pulls in Electron.
  */
@@ -54,7 +52,7 @@ const replayedNavigatorFields = () => {
     .filter(Boolean);
 };
 
-/** Every `state.navigator` field destructured anywhere under `viewer/`. */
+/** `state.navigator` fields matched in destructuring under `viewer/`. */
 const navigatorFieldsTheViewerReads = () => {
   const found = new Set();
   const walk = (dir) => {
@@ -112,11 +110,9 @@ describe('syncViewerState', () => {
   });
 
   /**
-   * Layout alone was not enough. Navigator state -- which Shabad, which verse --
-   * reaches a deck the same way, so a deck that came up mid-reading had no
-   * Shabad and no verse and rendered nothing at all. In the slide view that
-   * self-heals on the operator's next click; a continuous reading may not see a
-   * click for hours, which is what turned a blink into a blank screen.
+   * Navigator state, including the Shabad and verse, reaches a deck through the
+   * same messages as layout. A deck opened mid-reading needs those fields in the
+   * initial replay because a continuous reading does not require another click.
    */
   describe('the current selection', () => {
     // The control: a scan that found nothing would let both assertions below
@@ -179,7 +175,7 @@ describe('syncViewerState', () => {
     expect(navigatorIndex).toContain('syncViewerState()');
 
     // The preview announces on `dom-ready`, which fires again if the webview is
-    // ever torn down and recreated -- so a rebuilt preview is replayed too.
+    // torn down and recreated, so a rebuilt preview is replayed too.
     expect(viewerContent).toContain('dom-ready');
 
     // The presentation window is opened by the main process, which cannot read

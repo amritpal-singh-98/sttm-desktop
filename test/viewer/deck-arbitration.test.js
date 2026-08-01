@@ -1,17 +1,15 @@
 /**
  * Two windows render the continuous deck: the operator's in-app preview and the
  * external display. Both run the same scroll code and both emit, so the main
- * process has to decide which one leads -- it is the only process that knows
- * whether an external display exists at all.
+ * process decides which one leads because it knows whether an external display
+ * exists.
  *
  * It makes that decision twice, once for the scroll position and once for the
  * overlay line, and the two have to agree. They did not: the scroll treated the
  * preview as the source and the overlay treated the external display as the
- * source, so a display that appeared mid-reading -- which comes up empty and
- * emits nothing -- silenced the overlay feed while continuing to follow the
- * preview's scroll. The OBS text files, the socket overlay and the Zoom feed
- * froze on the last line sent, with nothing to restart them until the operator
- * next clicked a verse, which during an Akhand Paatth may be hours.
+ * source. A display that appeared mid-reading starts empty and emits nothing,
+ * stopping the overlay feed while it follows the preview's scroll. The OBS text
+ * files, socket overlay, and Zoom feed then keep the last line sent.
  *
  * `app.js` is the Electron main entry point and cannot be imported here, so the
  * two handlers are compared as written.

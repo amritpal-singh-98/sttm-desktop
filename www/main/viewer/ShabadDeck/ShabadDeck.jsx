@@ -60,24 +60,23 @@ function ShabadDeck() {
   const { containerPadding, verseSpacing, lineSpacing } = useStoreState(
     (state) => state.viewerSettings,
   );
-  // A primitive, so this only re-renders the deck when the layout genuinely
-  // changes -- not on every unrelated settings tick.
+  // a primitive, so the deck re-renders on a real layout change rather than on
+  // every settings tick
   const layoutRevision = useStoreState((state) =>
     buildLayoutRevision(state.userSettings, state.viewerSettings),
   );
 
-  // `akhandpatt` is the operator's chosen view; a misc slide (Mool Mantr, Waheguru,
-  // a blank screen) takes the deck over for as long as it is up, without changing
-  // that choice. Everything that renders, measures or scrolls the continuous view
-  // keys off this instead, so the two can never disagree about which view is live.
-  // Slides are handed the answer rather than working it out again, for the same
-  // reason.
+  // `akhandpatt` is the operator's chosen view. A misc slide (Mool Mantr,
+  // Waheguru, a blank screen) takes the deck over while it is up without
+  // changing that choice, so everything that renders, measures or scrolls the
+  // continuous view keys off this combined flag instead. Slides are passed the
+  // answer rather than recomputing it.
   const akhandpattView = akhandpatt && !isMiscSlide;
   const [activeVerse, setActiveVerse] = useState([]);
   const [nextVerse, setNextVerse] = useState({});
   const deckRef = useRef(null);
-  // The verses' own wrapper, so the scroll can carry a sub-pixel remainder as a
-  // transform on the content -- see `useAkhandpattScroll`.
+  // the verses' own wrapper, so the scroll can carry a sub-pixel remainder as a
+  // transform on the content. see `useAkhandpattScroll`.
   const deckContentRef = useRef(null);
 
   const baniLengthCols = {
@@ -92,17 +91,16 @@ function ShabadDeck() {
   const autoplayToggleRef = useRef(autoplayToggle);
   autoplayToggleRef.current = autoplayToggle;
 
-  // Stable identity so `React.memo(Slide)` isn't defeated: a fresh closure each
-  // render made every mounted verse re-render on any ShabadDeck update (e.g. a
-  // speed-slider tick), which on a long Akhand Paatth Shabad -- hundreds of
-  // Slides -- saturated the main thread and froze the controls. `verseRefs` is a
-  // ref, so an empty dep list is safe.
+  // stable identity, so `React.memo(Slide)` still holds. A fresh closure per
+  // render re-rendered every mounted verse on any deck update, and an Akhand
+  // Paatth Shabad can have hundreds mounted. `verseRefs` is a ref, so an empty
+  // dep list is safe.
   const updateVerseRef = useCallback((verseId, ref) => {
     if (ref) {
       verseRefs.current[verseId] = ref;
     } else {
-      // Drop pruned verses so the map never measures a detached node or grows
-      // without bound as the infinite-scroll window slides forward.
+      // drop pruned verses so the map never measures a detached node, and never
+      // grows without bound as the window slides forward
       delete verseRefs.current[verseId];
     }
   }, []);
@@ -156,8 +154,8 @@ function ShabadDeck() {
   };
 
   const currentShabadId = getCurrentShabadId();
-  // A SGGS Shabad in Akhand Paatth view scrolls forever, loading the next
-  // Shabad just in time; banis, ceremonies and misc slides are finite.
+  // a SGGS Shabad in Akhand Paatth view scrolls on into the next Shabad, loaded
+  // just in time. banis, ceremonies and misc slides are finite.
   const isInfiniteShabad =
     akhandpattView && !isSundarGutkaBani && !isCeremonyBani && !!activeVerseId && !!currentShabadId;
 
@@ -178,7 +176,7 @@ function ShabadDeck() {
         });
       }
     }
-    // Akhand Paatth Shabad content is owned by useAkhandpattScroll (infinite window).
+    // Akhand Paatth Shabad content is owned by useAkhandpattScroll
     if (!isMiscSlide && sundarGutkaBaniId && isSundarGutkaBani) {
       if (akhandpattView) {
         // mangalPosition was removed from 3rd argument of loadBani
@@ -255,11 +253,11 @@ function ShabadDeck() {
     pane3,
   ]);
 
-  // The slide view already stops autoplay when it runs out of verses
-  // (`useSlides`); a continuous reading does the same when it runs out of
-  // Gurbani, so the control returns to "start" rather than claiming to be
-  // playing while nothing moves. Both windows detect the end, within a line of
-  // each other; the second one to notice finds the setting already off.
+  // the slide view stops autoplay when it runs out of verses (`useSlides`), and
+  // a continuous reading does the same when it runs out of Gurbani, so the
+  // control returns to "start" instead of claiming to play while nothing moves.
+  // both windows detect the end; whichever is second finds the setting already
+  // off.
   const handleReadingEnded = useCallback(() => {
     if (!autoplayToggleRef.current) {
       return;
@@ -301,11 +299,10 @@ function ShabadDeck() {
     }
   }, [isMiscSlide]);
 
-  // The menu depends only on the first verse's translations and the two source
-  // settings -- not on the array holding it. A continuous reading replaces that
-  // array every time it grows or prunes, which under the old dependency meant
-  // re-parsing the translations and broadcasting to the navigator thousands of
-  // times per reading, from both the preview and the presentation window.
+  // the menu depends on the first verse's translations and the two source
+  // settings, not on the array holding it. a continuous reading replaces that
+  // array on every grow and prune, so depending on the array would re-parse the
+  // translations and broadcast to the navigator thousands of times per reading.
   const baniOptionsVerse = activeVerse[0];
   const baniOptions = useMemo(
     () => filterBaniOptions(baniOptionsVerse, teekaSource, translationEnglishSource),
@@ -313,9 +310,9 @@ function ShabadDeck() {
   );
 
   useEffect(() => {
-    // Neighbouring Shabads usually carry the same set of translations, so even
-    // a genuine change of verse mostly leaves the menu identical. Comparing the
-    // result keeps the navigator store still in that case too.
+    // neighbouring Shabads usually carry the same set of translations, so even a
+    // real change of verse mostly leaves the menu identical. compare before
+    // sending so the navigator store stays still in that case too.
     const serialised = JSON.stringify(baniOptions);
     if (serialised === lastBaniOptionsRef.current) {
       return;
@@ -332,16 +329,13 @@ function ShabadDeck() {
     );
   }, [baniOptions, setFilteredBaniOptions]);
 
-  // Memoise the rendered Slide list so an unrelated userSettings change (most
-  // often a speed-slider tick, which round-trips back as `update-viewer-setting`
-  // and re-renders this whole component ~40x/sec during a drag) does not rebuild
-  // the array. On a long Akhand Paatth Shabad that array is hundreds of elements;
-  // recreating + reconciling them every tick churned garbage and stalled frames
-  // (controls felt frozen). With a stable memo the elements are referentially
-  // identical, so React bails out of the entire subtree. Deps are exactly the
-  // real inputs -- `updateVerseRef` is useCallback([]) and `nextVerse` changes
-  // only when the deck genuinely moves on -- so this only rebuilds when the verse
-  // window actually changes (JIT load/prune) or misc-slide state flips.
+  // memoise the Slide list so an unrelated userSettings change does not rebuild
+  // it. a speed-slider drag round-trips back as `update-viewer-setting` and
+  // re-renders this component tens of times a second, and on a long Akhand
+  // Paatth Shabad the list is hundreds of elements. with a stable memo the
+  // elements are referentially identical and React bails out of the subtree.
+  // `updateVerseRef` is useCallback([]) and `nextVerse` changes only when the
+  // deck moves on, so this rebuilds on a load, a prune or a misc-slide flip.
   const verseSlides = useMemo(
     () =>
       activeVerse.map((activeVerseObj, index) => (
@@ -357,10 +351,9 @@ function ShabadDeck() {
     [activeVerse, nextVerse, isMiscSlide, akhandpattView, updateVerseRef],
   );
 
-  // A quick reseed leaves the previous Gurbani on screen rather than flashing to
-  // black for a few milliseconds. Once the seed has stalled, though, that Gurbani
-  // belongs to a reading the operator has already left, so cover it and say the
-  // deck is still working.
+  // a quick reseed leaves the previous Gurbani up rather than flashing to black.
+  // once the seed has stalled that Gurbani belongs to a reading the operator has
+  // already left, so cover it and show that the deck is still working.
   const showSeedLoader =
     akhandpattView &&
     (seedState === 'stalled' || (seedState === 'loading' && !activeVerse.length));
@@ -392,9 +385,9 @@ function ShabadDeck() {
         )}
         style={{
           ...applyTheme(),
-          // Consumed by the `.akhandpatt-view` rules in `_verse-slide.scss`,
-          // which convert them from reference-design pixels to viewport units.
-          // Inert outside Akhand Paatth view, where nothing reads them.
+          // read by the `.akhandpatt-view` rules in `_verse-slide.scss`, which
+          // convert them from reference-design pixels to viewport units. inert
+          // outside Akhand Paatth view.
           '--akhandpatt-verse-spacing': verseSpacing,
           '--akhandpatt-line-spacing': lineSpacing,
         }}

@@ -14,7 +14,7 @@ import { CONTENT_SLOTS, fontSizeSetting } from '../font-sizes';
  *
  * Compared shallowly because Akhand Paatth mounts these components once per
  * verse, so a selector returning a fresh array on every store mutation would
- * re-render every verse on screen -- including on high-frequency scroll ticks.
+ * re-render every verse on screen, including on high-frequency scroll ticks.
  *
  * @returns {number[]} The sizes for content slots 1, 2 and 3
  */

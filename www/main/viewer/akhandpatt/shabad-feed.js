@@ -7,8 +7,8 @@
  * the scripture the reading started in.
  *
  * Shabad ids ascend through a source but are not contiguous. The SGGS has a
- * handful of unused ids -- the first at 1640, a little under a third of the way
- * through -- and asking for one returns no verses. Reading that as the end of
+ * handful of unused ids (the first at 1640, a little under a third of the way
+ * through), and asking for one returns no verses. Reading that as the end of
  * the source would strand an unattended Akhand Paatth mid-programme, so a short
  * run of empty ids is stepped over before the source is taken to have ended.
  */
@@ -29,7 +29,7 @@ const FIRST_SHABAD_ID = 1;
 // The only verse fields the deck (the `Slide` subtree) and the overlay
 // (`filterOverlayVerseItems` + the downstream OBS / broadcast pipeline) ever
 // read. Everything here is a scalar string, so copying them severs the Realm
-// binding completely -- see below -- without pulling in any linked objects.
+// binding completely (see below) without pulling in any linked objects.
 const VERSE_DISPLAY_FIELDS = ['ID', 'Gurmukhi', 'English', 'Translations', 'Visraam'];
 
 // Detach verses from Realm the instant they load. The deck and the overlay hold
@@ -37,7 +37,7 @@ const VERSE_DISPLAY_FIELDS = ['ID', 'Gurmukhi', 'English', 'Translations', 'Visr
 // that produced them is reclaimed (Akhand Paatth's continuous JIT loading opens
 // a fresh one per Shabad) the proxies revoke and the next access throws.
 //
-// An explicit shallow pick -- rather than `toJSON()` -- is essential for
+// An explicit shallow pick (rather than `toJSON()`) is essential for
 // performance: a Verse links to its `Shabads`, and each Shabad links back to
 // all of its `Verses`, so `toJSON()` serialises that whole graph for every row,
 // i.e. O(n^2) in the Shabad's length. On a long Shabad (e.g. 399 verses) that
@@ -111,8 +111,8 @@ const readShabadFrom = (candidateId, step, remainingTries, withinSourceId) => {
 /**
  * The scripture a Shabad belongs to.
  *
- * One indexed lookup, once per Shabad boundary -- a few times an hour at
- * reading pace. Carrying the source on the window model instead would save it,
+ * One indexed lookup, once per Shabad boundary, which at reading pace is a few
+ * times an hour. Carrying the source on the window model instead would save it,
  * at the cost of threading a new field through the model and every call site;
  * the rule is cheaper to keep whole, in the one module that decides what
  * continues a reading.
@@ -144,7 +144,7 @@ export const readShabad = (shabadId) =>
  *
  * Ids ascend across scriptures as well as within them, so a reading that ran on
  * numerically would roll out of one and into the next. Most scriptures are
- * separated by a gap far wider than `MAX_SHABAD_ID_GAP`, which hides this --
+ * separated by a gap far wider than `MAX_SHABAD_ID_GAP`, which hides this,
  * but not all of them are: Bhai Gurdas Singh Ji Vaaran ends at 41027 and Bhai
  * Gurdas Ji Vaaran begins at 41028, with no gap at all.
  *

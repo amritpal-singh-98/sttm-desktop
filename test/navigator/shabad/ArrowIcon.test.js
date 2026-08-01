@@ -10,16 +10,14 @@
  * decision, and a source scan for the condition would keep passing if the
  * condition were computed and then never used.
  *
- * React's own `act` is used directly -- the repo has no component-testing
- * library, and one is not worth adding for a component with no interaction to
- * drive. The store, `@electron/remote` and `banidb` are mocked because none of
- * them exists outside a running Electron renderer.
+ * React's `act` is used directly. The store, `@electron/remote`, and `banidb`
+ * are mocked because they are unavailable outside a running Electron renderer.
  */
 const React = require('react');
 const { createRoot } = require('react-dom/client');
 
-// `act` moved from `react-dom/test-utils` to `react` in 18.3. Support both, so
-// the suite neither warns today nor breaks when the pin moves.
+// React 18.3 exposes `act` from `react`; support earlier versions through
+// `react-dom/test-utils`.
 // eslint-disable-next-line global-require
 const act = React.act || require('react-dom/test-utils').act;
 
@@ -83,10 +81,10 @@ describe('ArrowIcon', () => {
   });
 
   /**
-   * REGRESSION GUARD. The arrows step from `pane.activeShabad`, the operator's
-   * last deliberate selection. A continuous reading scrolls away from it without
+   * The arrows step from `pane.activeShabad`, the operator's last selection. A
+   * continuous reading scrolls away from it without
    * changing it, so on a Paatth left running they computed "next" from a
-   * position far behind the reading: clicking one threw it backwards -- 62
+   * position far behind the reading. Clicking one threw it backwards by 62
    * verses after only 70 seconds, and further the longer it had been left alone.
    */
   it('withdraws them while a reading is scrolling continuously', () => {
@@ -113,9 +111,8 @@ describe('ArrowIcon', () => {
   );
 
   /**
-   * Multi Pane renders the arrows from a different branch. It reached them
-   * without consulting the reading at all, so the guard only held in the
-   * workspace it was written in.
+   * Multi Pane renders the arrows from a different branch, which must apply the
+   * same reading guard.
    */
   describe('in Multi Pane', () => {
     const MULTI_PANE = { userSettings: { currentWorkspace: 'WORKSPACES.MULTI_PANE' } };

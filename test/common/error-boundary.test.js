@@ -2,16 +2,7 @@
  * @jest-environment jsdom
  */
 
-/**
- * The boundary exists for one situation: a render fault mid-programme, in front
- * of a congregation, where a blank white window is the worst possible outcome.
- * Everything it does is therefore about recovering quietly, and none of that is
- * visible by reading it -- the retry, the cap and the budget hand-back are all
- * decisions taken across several renders and a timer.
- *
- * So these drive the real component with a child that can be made to throw on
- * demand, and assert what the operator would see.
- */
+/** Covers retries, the retry cap, budget reset, fallbacks, and error logging. */
 const React = require('react');
 const { createRoot } = require('react-dom/client');
 const fs = require('fs');
@@ -147,11 +138,7 @@ describe('ErrorBoundary', () => {
     view.unmount();
   });
 
-  /**
-   * The retry budget is per-fault, not per-session. An Akhand Paatth runs for
-   * days, so a counter that only ever rises would spend itself on unrelated
-   * faults recovered hours apart and leave the reading unprotected afterwards.
-   */
+  /** A successful remount resets the retry budget for a later error. */
   test('keeps recovering from faults that arrive far apart', () => {
     const view = mount();
 
@@ -249,7 +236,7 @@ describe('ErrorBoundary crash log', () => {
     expect(spies.renameSync).not.toHaveBeenCalled();
   });
 
-  /** Logging is diagnostics; it must never become the failure itself. */
+  /** A logging error does not escape the boundary. */
   test('swallows a failure to write the log', () => {
     spies.existsSync.mockImplementation(() => {
       throw new Error('disk full');

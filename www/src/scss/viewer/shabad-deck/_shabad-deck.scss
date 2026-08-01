@@ -6,8 +6,8 @@
   // Everything here must either be inert on the slide view or non-animatable:
   // `#viewer-container *` in `_viewer.scss` puts a blanket `0.2s all` transition
   // on every descendant, so any layout property that differs between the two
-  // views animates for 200ms when the view changes -- which reads as a misc
-  // slide drifting into place over a reading rather than simply appearing.
+  // views animates for 200ms when the view changes, which reads as a misc slide
+  // drifting into place over a reading rather than simply appearing.
   &.akhandpatt-view {
     background-attachment: fixed;
     background-size: cover;
@@ -50,6 +50,18 @@
 
 .empty-slide {
   height: 100% !important;
+}
+
+// Centred loader shown while the infinite window seeds (for example a slow cold
+// open of the database on the first Shabad), so the reader sees progress rather
+// than a blank deck. Positioned against `.shabad-deck.akhandpatt-view`.
+.akhandpatt-loading {
+  align-items: center;
+  display: flex;
+  inset: 0;
+  justify-content: center;
+  pointer-events: none;
+  position: absolute;
 }
 
 .viewer-logo {

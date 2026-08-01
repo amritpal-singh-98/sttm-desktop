@@ -1,6 +1,6 @@
 /**
- * Guards the whole store layer against a defect that has already broken this app
- * twice: an easy-peasy `action()` that RETURNS its Immer draft.
+ * Guards the store layer against an easy-peasy `action()` returning its Immer
+ * draft.
  *
  * easy-peasy's `simpleProduce` (see easy-peasy/dist/index.cjs.js) does, for any
  * action nested under a slice key:
@@ -12,14 +12,12 @@
  *     return finishDraft(draft);                // ...which is then revoked
  *
  * So returning the draft plants a revoked proxy in the committed state tree. The
- * next dispatch throws `Cannot perform 'get' on a proxy that has been revoked`
- * and every store-driven control in the app goes inert -- while non-React
- * handlers (the viewer's native wheel listener) keep working, which makes the
- * failure look like a rendering bug rather than a state bug.
+ * next dispatch throws `Cannot perform 'get' on a proxy that has been revoked`.
+ * Store-driven controls stop while non-React handlers (the viewer's native wheel
+ * listener) keep working, making this resemble a rendering failure.
  *
- * The fix is always the same: mutate the draft, return nothing. This test exists
- * because the failure mode is delayed, silent, and hard to attribute back to the
- * line that caused it.
+ * Actions must mutate the draft and return nothing. The resulting failure is
+ * delayed until the next dispatch, so this checks action bodies directly.
  */
 const fs = require('fs');
 const path = require('path');
@@ -34,9 +32,9 @@ const listJsFiles = (dir) =>
   });
 
 /**
- * Finds `action(...)` calls and returns the source of each callback body, by
- * matching braces rather than using a regex -- action bodies routinely contain
- * nested objects, template literals and further parentheses.
+ * Finds `action(...)` calls and returns the source of each callback body. It
+ * matches braces because action bodies can contain nested objects, template
+ * literals, and further parentheses.
  */
 const extractActionBodies = (source) => {
   const bodies = [];

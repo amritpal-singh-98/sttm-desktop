@@ -1,12 +1,9 @@
 /**
  * Reading Shabads for the infinitely scrolling deck.
  *
- * Two behaviours are worth pinning. Gap tolerance: Shabad ids ascend but are not
- * contiguous, and treating a gap as the end would stall an unattended Akhand
- * Paatth part-way through. Scripture boundaries: ids ascend across scriptures
- * too, so a reading that ran on numerically would roll from the end of one into
- * the start of another. Both failures only show up hours into a real programme,
- * so they have to be caught here.
+ * Covers gap tolerance and scripture boundaries. Shabad ids ascend but are not
+ * contiguous, so a gap is not the end of a reading. They also ascend across
+ * scriptures, where the reading must stop instead of continuing numerically.
  */
 
 jest.mock('../../../www/main/banidb', () => ({ loadShabadSafe: jest.fn() }));
@@ -27,7 +24,7 @@ const verseRow = (shabadId, sourceId) => ({
 });
 
 /**
- * Serve a source whose only populated ids are those listed, so a gap is simply
+ * Serve a source whose only populated ids are those listed, so a gap is
  * an id that was left out. Rows carry no `Source`, which doubles as the case
  * where the DB does not supply one.
  */
@@ -38,7 +35,7 @@ const sourceWith = (populatedIds) => {
 };
 
 /**
- * Serve ids that each belong to a named scripture, so a boundary is simply two
+ * Serve ids that each belong to a named scripture, so a boundary is two
  * ids whose sources differ.
  */
 const scripturesById = (sourceIdByShabadId) => {
@@ -138,7 +135,7 @@ describe('readPrevShabad', () => {
 });
 
 describe('readShabad', () => {
-  it('returns exactly the requested Shabad, never a neighbour', async () => {
+  it('returns the requested Shabad, never a neighbour', async () => {
     // Seeding must land on the Shabad the reader chose; an empty result is the
     // caller's cue to retry, not to move on.
     sourceWith([21]);

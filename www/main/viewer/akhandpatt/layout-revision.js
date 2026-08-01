@@ -6,14 +6,14 @@
  * so it survives the deck growing and shrinking underneath it (see
  * `useAkhandpattScroll`). That repair is driven by an explicit revision token
  * rather than by watching `scrollHeight`, because `scrollHeight` also moves on
- * every just-in-time load and prune -- and those carry their own scroll
+ * every just-in-time load and prune, and those carry their own scroll
  * compensation the repair must not fight.
  *
  * So the deck has to say when a *layout* change happened, which means naming the
  * settings that cause one. They are gathered here, rather than inline at the
- * call site, because they are scattered across the Slide subtree -- the font
+ * call site, because they are scattered across the Slide subtree (the font
  * sizes are read by `bakePanktee` and `useContentFontSizes`, the visibility flags
- * by `Slide` -- and a list assembled by eye from those files would quietly rot.
+ * by `Slide`), and a list assembled by eye from those files would quietly rot.
  *
  * The test in `test/viewer/akhandpatt/layout-revision.test.js` partitions every
  * setting the Slide subtree reads into this list and an explicit height-neutral
@@ -23,7 +23,7 @@ export const LAYOUT_AFFECTING_SETTINGS = [
   // Type size: scales the Gurbani and each of the three content lines. The two
   // views keep separate sizes for every one of them (see `font-sizes.js`), and
   // only one view is ever in play, so listing both sets is harmless and keeps
-  // the list honest about what the Slide subtree can read.
+  // the list accurate about what the Slide subtree can read.
   'gurbaniFontSize',
   'akhandpattGurbaniFontSize',
   'content1FontSize',
@@ -36,7 +36,7 @@ export const LAYOUT_AFFECTING_SETTINGS = [
   'content1Visibility',
   'content2Visibility',
   'content3Visibility',
-  // Which content each line shows -- different sources have different lengths and
+  // Which content each line shows: different sources have different lengths and
   // so wrap to a different number of rows.
   'content1',
   'content2',
@@ -55,7 +55,7 @@ export const LAYOUT_AFFECTING_SETTINGS = [
  * verses sit.
  *
  * Separate from `LAYOUT_AFFECTING_SETTINGS` only because they live in a
- * different store slice; they earn their place here for exactly the same reason.
+ * different store slice; they earn their place here for the same reason.
  * Both Akhand Paatth spacing axes qualify: the verse axis pads each verse, the
  * line axis separates the lines inside one, and either changing moves every
  * verse below the reader's anchor. `containerPadding` pads the scrolled content
@@ -82,8 +82,8 @@ const encodeSetting = (value) =>
 /**
  * Build an opaque token that changes whenever the deck's layout does.
  *
- * Consumers compare it for equality only; the encoding is deliberately not part
- * of the contract.
+ * Consumers compare it for equality only; the encoding is not part of the
+ * contract.
  *
  * @param {object} userSettings The `userSettings` store slice
  * @param {object} viewerSettings The `viewerSettings` store slice

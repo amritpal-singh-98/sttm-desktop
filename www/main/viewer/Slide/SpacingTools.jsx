@@ -18,18 +18,18 @@ const { i18n } = remote.require('./app');
  * Two axes rather than one. "Between Verses" pads each verse and so sets the gap
  * to the next; "Between Lines" separates the Gurbani from its translation,
  * transliteration and teeka. Held apart, a reader can bind a verse's own lines
- * together while still giving verses room to breathe -- a single value can only
- * trade one against the other, and on a projected Akhand Paatth the distinction
- * is what tells the sangat where one verse ends.
+ * together while still giving verses room to breathe. A single value can only
+ * trade one against the other; on a projected Akhand Paatth, the distinction
+ * shows the sangat where one verse ends.
  *
  * The body carries the `paddingtool-spacing` variant rather than Padding Tools'
  * `paddingtool-gurbani`, because the layout that spreads four edge controls over
  * a full-height panel would strand two spacing controls at its extreme ends.
  * See `_verse-slide.scss`.
  *
- * Shares `paddingToolsOpen` with Padding Tools deliberately: `ShabadDeck` renders
- * exactly one of the two, so the flag means "the second tool panel is open" and
- * the reader's preference carries across a mode switch.
+ * Shares `paddingToolsOpen` with Padding Tools because `ShabadDeck` renders one
+ * of the two. The flag means "the second tool panel is open", and the reader's
+ * preference carries across a mode switch.
  *
  * Values are in reference-design pixels, on the same 0-48 scale and in the same
  * steps of 4 as Padding Tools, so the numbers carry over from a reader's

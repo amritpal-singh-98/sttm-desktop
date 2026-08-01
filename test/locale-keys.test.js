@@ -2,18 +2,15 @@
  * Every locale key named in the source has to exist in the locale file.
  *
  * i18next answers an unknown key with the key itself, so a typo or a forgotten
- * entry does not throw: it puts `AUTOPLAY.PAUSE` on screen where the label
- * should be. Nothing else in the build catches that, and in a control that is
- * only visible during a live programme it would most likely be found by the
- * sangat rather than by a developer.
+ * entry does not throw; it puts `AUTOPLAY.PAUSE` on screen where the label
+ * should be. This suite checks literal key uses during the build.
  *
- * This runs over the whole of `www/main` rather than the Akhand Paatth files
- * alone. The rule is not specific to this feature, the cost of the wider scan is
- * nil, and a rule that only covers today's files stops protecting the next one.
+ * This runs over the whole of `www/main` because the rule is not specific to
+ * Akhand Paatth.
  *
- * A source scan is the honest tool here. `i18n` is reached through
- * `remote.require('./app')`, so the resolver only exists inside a running
- * Electron main process; there is no in-process way to ask it what it knows.
+ * This scans literal calls because `i18n` is reached through
+ * `remote.require('./app')` and the resolver exists only inside a running
+ * Electron main process.
  */
 const fs = require('fs');
 const path = require('path');
@@ -85,10 +82,9 @@ describe('locale keys', () => {
   });
 
   /**
-   * The reverse check -- an entry with no reader -- is deliberately not made.
-   * Whole sections are reached only through interpolated keys, so absence of a
-   * literal proves nothing, and an unused entry costs a few bytes rather than
-   * showing the operator a raw key.
+   * Entries with no literal reader are not checked. Whole sections are reached
+   * through interpolated keys, so absence of a literal does not establish that
+   * an entry is unused.
    */
   it('leaves the interpolated keys to the reader', () => {
     const dynamic = sourceFiles(SOURCE_DIR).filter((file) =>

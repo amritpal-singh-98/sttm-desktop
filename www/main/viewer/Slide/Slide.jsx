@@ -32,8 +32,8 @@ const Slide = React.memo(({ verseObj, nextLineObj, isMiscSlide, akhandpattView, 
     // Subscribe to only the formatting fields this Slide renders from, compared
     // shallowly. Without this scoping the selector returns the whole
     // `userSettings` slice, so every mounted Slide re-renders on any change in
-    // it -- including the high-frequency Akhand Paatth scroll-speed / autoplay
-    // ticks -- which on a long Shabad (hundreds of Slides) froze the UI.
+    // it, including the high-frequency Akhand Paatth scroll-speed and autoplay
+    // ticks, which on a long Shabad (hundreds of Slides) froze the UI.
     (state) => ({
       larivaar: state.userSettings.larivaar,
       larivaarAssist: state.userSettings.larivaarAssist,

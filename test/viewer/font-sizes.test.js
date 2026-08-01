@@ -1,10 +1,9 @@
 /**
  * Keeps the per-view font-size resolver wired to real settings.
  *
- * If any name drifts from the schema the failure is silent and confusing: the
- * Quick Tools stepper writes to a setting nothing renders from, so the buttons
- * simply stop working in one of the two views. Every name is derived from the
- * schema here so a typo fails the build instead.
+ * If a name drifts from the schema, the Quick Tools stepper writes to a setting
+ * that nothing renders. Every name is derived from the schema here so a typo
+ * fails the test.
  */
 const convertToCamelCase = require('../../www/main/common/utils/convert-to-camel-case').default;
 const { CONTENT_SLOTS, fontSizeSetting } = require('../../www/main/viewer/font-sizes');
@@ -39,9 +38,9 @@ describe('fontSizeSetting', () => {
     });
 
     it.each(VIEWS)('is shown in the Font Sizes panel only for %s', (_label, akhandpatt) => {
-      // Both sizes exist at once, so the panel has to show exactly the one the
-      // preview and the steppers are driving -- otherwise a slider moves a
-      // number that changes nothing on screen.
+      // Both sizes exist at once, so the panel must show the one used by the
+      // preview and steppers. Otherwise a slider changes a value not rendered
+      // on screen.
       const { schema } = schemaFields[fontSizeSetting(slot, akhandpatt).stateName];
       expect(schema.condition).toBe('akhandpatt');
       expect(schema.conditionValue).toBe(akhandpatt);
@@ -81,7 +80,7 @@ describe('fontSizeSetting', () => {
 
   it('leaves slots with no per-view size to the caller', () => {
     // `QuickTools` falls back to its own naming for these, so resolving them to
-    // a Gurbani setting here would silently repoint a stepper.
+    // a Gurbani setting here would repoint a stepper.
     expect(fontSizeSetting('announcements', true)).toBeNull();
     expect(fontSizeSetting('announcements', false)).toBeNull();
   });

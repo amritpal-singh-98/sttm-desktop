@@ -1,18 +1,16 @@
 /**
  * A stand-in for a rendered Akhand Paatth deck.
  *
- * `scroll-anchor` reads layout -- `offsetTop`, `offsetHeight`, `getBoundingClientRect`
- * -- which jsdom does not implement (it reports zero for all of them), so a jsdom
- * document would make these tests vacuously pass. This fake models the geometry
- * explicitly instead, which is both truthful and lets a test state the layout it
- * is exercising: two windows rendering the same Gurbani at wildly different sizes
- * is the whole point of the anchor, and here that is one parameter.
+ * `scroll-anchor` reads `offsetTop`, `offsetHeight`, and `getBoundingClientRect`.
+ * jsdom reports zero for this layout data, so this fake models the geometry
+ * explicitly. A test can then state the dimensions of two windows rendering the
+ * same Gurbani at different sizes.
  *
- * The relationships mirror a real scroll container exactly:
+ * The fake uses these scroll-container relationships:
  *   - a verse at content offset `c` has viewport top `containerTop - scrollTop + c`
  *   - `offsetTop` is measured from the nearest positioned ancestor, so it is
- *     `c - offsetOrigin` for some constant origin -- the very skew
- *     `offsetToContentDelta` exists to cancel
+ *     `c - offsetOrigin` for a constant origin; `offsetToContentDelta` cancels
+ *     this skew
  *   - the scroll loop's sub-pixel transform sits on the content wrapper, so it
  *     moves the verses' rects and not the container's
  */
@@ -80,9 +78,8 @@ const createDeck = ({
    * on the content.
    *
    * Named after, and routed through, the production code rather than
-   * reimplementing it, so a change to either -- rounding instead of truncating,
-   * or flipping the transform's sign -- shows up in these tests as a failure
-   * rather than as a silent pixel of drift.
+   * reimplementing it. Changes such as rounding instead of truncating or flipping
+   * the transform's sign therefore fail these tests.
    *
    * @param {number} value Scroll position in px, fractions included
    */

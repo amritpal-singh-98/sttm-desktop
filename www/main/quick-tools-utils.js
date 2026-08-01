@@ -2,10 +2,10 @@ import { fontSizeSetting } from './viewer/font-sizes';
 
 const firstCharToUpperCase = (str) => `${str.charAt(0).toUpperCase()}${str.slice(1)}`;
 
-// Remote controls -- the Bani Controller phone app and the presenter remote --
-// reach the same settings the local Quick Tools steppers do, so they have to
-// resolve them the same way. Font sizes are kept per view (see `font-sizes`), and
-// a control that ignored that would appear to do nothing while quietly resizing
+// Remote controls (the Bani Controller phone app and the presenter remote) reach
+// the same settings the local Quick Tools steppers do, so they have to resolve
+// them the same way. Font sizes are kept per view (see `font-sizes`), and a
+// control that ignored that would appear to do nothing while quietly resizing
 // the view the operator cannot see.
 export const changeFontSize = (iconType, increase = true) => {
   const setting = fontSizeSetting(iconType, global.getUserSettings.akhandpatt);

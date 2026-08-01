@@ -4,8 +4,8 @@
  * The two views want genuinely different type sizes. A slide gives a single
  * verse the whole screen, so it can afford to be large; Akhand Paatth stacks
  * verses into a scrolling column, where the same size leaves too few lines in
- * view to read ahead. So each line of a verse -- the Gurbani and the three
- * content slots beneath it -- keeps a separate persisted size per view, and each
+ * view to read ahead. So each line of a verse (the Gurbani and the three
+ * content slots beneath it) keeps a separate persisted size per view, and each
  * view remembers what was last set in it.
  *
  * Only the *size* splits. Which content a slot shows, and whether it shows at
@@ -14,8 +14,8 @@
  *
  * Everything else about the controls is unchanged: the same Quick Tools steppers
  * and the same Font Sizes sliders drive both views, over the same range and in
- * the same steps. Only the setting they land on differs, and it differs here --
- * in one place -- so that a stepper and a renderer can never end up reading and
+ * the same steps. Only the setting they land on differs, and it differs here, in
+ * one place, so that a stepper and a renderer can never end up reading and
  * writing different settings.
  */
 
@@ -51,7 +51,7 @@ const AKHANDPATT_VIEW = {
 /**
  * The `userSettings` field holding a slot's size in the view that is on screen.
  *
- * Slots outside the verse -- announcements, say -- are not sized per view and so
+ * Slots outside the verse (announcements, say) are not sized per view and so
  * are not listed; they resolve to `null` and the caller keeps its own naming.
  *
  * @param {string} slot `'gurbani'`, or one of `CONTENT_SLOTS`

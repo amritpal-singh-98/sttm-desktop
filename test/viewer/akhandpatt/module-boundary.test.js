@@ -1,16 +1,11 @@
 /**
- * Keeps the `akhandpatt/` folder a folder rather than a dumping ground.
+ * Checks imports into `akhandpatt/` against its documented entry points.
  *
- * Its README tells a reader that everything inside is reached from two places,
- * `ShabadDeck` and `AutoPlayIcon`, and names the modules each reaches for. That
- * claim is what makes the folder safe to reason about in isolation -- and it is
- * exactly the kind of claim that rots the first time somebody reaches in for a
- * constant. So it is checked.
+ * Its README identifies `ShabadDeck` and `AutoPlayIcon` as entry points and names
+ * the modules each imports.
  *
- * A failure here is not necessarily a bug. It is a prompt: either the import
- * belongs somewhere shared (as `font-sizes.js` did, which is why it now sits in
- * `viewer/`), or it is a deliberate new entry point and belongs in the list
- * below and in the README.
+ * A new import may belong in a shared module, or it may be a new entry point
+ * that needs adding to the list below and the README.
  */
 const fs = require('fs');
 const path = require('path');

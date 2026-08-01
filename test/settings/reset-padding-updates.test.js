@@ -34,9 +34,8 @@ describe('what Reset Padding restores', () => {
     ).toEqual([]);
   });
 
-  // REGRESSION GUARD. The spacing axes replace Padding Tools in Akhand Paatth and
-  // have no control at all in the slide view. Resetting them from the slide view
-  // would discard tuning the operator cannot see and cannot undo.
+  // The spacing axes replace Padding Tools in Akhand Paatth and have no control
+  // in the slide view. Resetting them there would discard hidden adjustments.
   it('leaves the spacing axes alone from the slide view', () => {
     const updates = resetPaddingUpdates({
       containerPadding: DEFAULT_PADDING,

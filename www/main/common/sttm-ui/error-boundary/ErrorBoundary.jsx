@@ -13,17 +13,11 @@ const MAX_CRASH_LOG_BYTES = 512 * 1024;
 
 /**
  * A render error anywhere in a renderer (the navigator or the viewer deck)
- * otherwise unmounts the whole React tree, leaving a blank white window -- an
- * especially bad failure mode mid-programme. This boundary contains the blast
- * radius, records the full error + component stack for post-mortem, and -- since
- * such faults are often transient -- retries a few times before settling on an
- * unobtrusive fallback.
- *
- * Every fault captured so far has come from the navigator reading the store
- * mid-update, where a stale Immer draft can be revoked under a concurrent
- * re-render (see the note in `GlobalState`); the next render sees fresh state
- * and succeeds. The retry is not specific to that cause, though, and makes no
- * assumption about it.
+ * otherwise unmounts the whole React tree and leaves a blank window. This
+ * boundary limits the failure to its subtree, records the error and component
+ * stack, and attempts a bounded number of remounts before showing a fallback.
+ * A remount gives the child tree another opportunity to render from current
+ * state without assuming a cause for the error.
  *
  * A caught error unmounts the subtree, so the deck loses its scroll state and
  * remounts fresh. `akhandpatt/reading-position` is what lets an Akhand Paatth
@@ -54,8 +48,8 @@ class ErrorBoundary extends React.Component {
     console.error(`[ErrorBoundary:${label}]`, error, componentStack);
     ErrorBoundary.persist(label, error, componentStack);
 
-    // Give transient faults a chance to clear before giving up and showing the
-    // fallback, but cap the attempts so a genuinely broken render can't loop.
+    // Remount the children before showing the fallback, but cap the attempts so
+    // a render that keeps failing cannot loop.
     if (retryCount < MAX_AUTO_RETRIES) {
       this.retryTimer = setTimeout(() => {
         this.setState((prev) => ({
@@ -69,13 +63,10 @@ class ErrorBoundary extends React.Component {
 
   componentDidUpdate(prevProps, prevState) {
     const { hasError, retryCount } = this.state;
-    // A retry that commits without throwing means the fault was transient and
-    // has cleared, so hand the budget back. Without this the counter only ever
-    // rises, and three unrelated faults recovered hours apart would exhaust it --
-    // an Akhand Paatth runs for days. A fault that recurs on the retry render
-    // never reaches here, because React unwinds back into `hasError` before this
-    // commit completes, so a genuinely broken subtree still stops after
-    // MAX_AUTO_RETRIES.
+    // A retry that commits without throwing has succeeded, so reset the budget.
+    // Otherwise errors separated across the process lifetime would consume it.
+    // A retry that throws does not reach this commit because React unwinds back
+    // into `hasError`, so repeated failures still stop after MAX_AUTO_RETRIES.
     if (prevState.hasError && !hasError && retryCount > 0) {
       this.retryTimer = null;
       // eslint-disable-next-line react/no-did-update-set-state
@@ -126,8 +117,8 @@ class ErrorBoundary extends React.Component {
       );
     }
 
-    // While retrying (hasError but under the cap) render nothing for a beat, then
-    // re-attempt children -- a transient fault clears without user intervention.
+    // While under the retry cap, render nothing until the timer remounts the
+    // children.
     if (hasError) {
       return null;
     }

@@ -2,11 +2,9 @@
  * The Bani Controller phone app and the presenter remote drive the same viewer
  * settings as the local Quick Tools steppers, through `quick-tools-utils`.
  *
- * Font sizes are held separately for the slide view and for Akhand Paatth, so a
- * remote stepper has to land on whichever view is on screen. If it does not, the
- * failure is silent in the worst way: the operator presses "larger" on their
- * phone, nothing on the projector changes, and the size of the view they are not
- * looking at has quietly moved -- which they discover later, mid-programme.
+ * Font sizes are held separately for the slide view and Akhand Paatth, so a
+ * remote stepper must update the view on screen. Updating the other setting
+ * leaves the projector unchanged and changes the inactive view's size.
  */
 const { changeFontSize, changeVisibility } = require('../../www/main/quick-tools-utils');
 const { fontSizeSetting } = require('../../www/main/viewer/font-sizes');
@@ -67,7 +65,7 @@ describe('remote font-size control', () => {
 describe('remote visibility control', () => {
   // Only the *size* is per view. What a slot shows, and whether it shows at all,
   // is a choice about the Gurbani rather than about the layout, so it stays
-  // shared -- and must not acquire an `akhandpatt` variant by accident.
+  // shared; it must not acquire an `akhandpatt` variant.
   it.each([false, true])('toggles the one shared setting (akhandpatt: %s)', (akhandpatt) => {
     withSettings({ akhandpatt, translationVisibility: true });
     changeVisibility('translation');

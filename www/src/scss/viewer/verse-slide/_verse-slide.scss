@@ -1,15 +1,15 @@
 // Akhand Paatth renders the *same* Gurbani simultaneously on the operator's
 // preview pane and on the sangat's projection, which are very different sizes
-// (here: 907x497 vs 2560x1440). The preview must represent the projection
-// faithfully -- the operator scrolls by what they see -- so the deck has to be a
-// true scaled replica of itself: the same lines framed on both screens at the
-// same proportions.
+// (here: 907x497 vs 2560x1440). The operator scrolls by what they see, so the
+// preview must represent the projection faithfully, which makes the deck a true
+// scaled replica of itself: the same lines framed on both screens at the same
+// proportions.
 //
 // The viewer's typography is already `vh`-based (a word is sized from the user's
 // font-size setting in `vh`), so any *fixed* pixel contribution to a verse's
 // height breaks the replica: 10px is 2% of a tall verse on a projector but 7% of
 // a short one on the preview. Measured, that framed 3.75 verses per preview
-// screen against 5.69 on the projection -- the operator was reading a different
+// screen against 5.69 on the projection, so the operator was reading a different
 // amount of Gurbani from the sangat.
 //
 // Every remaining contribution is expressed in `vh` too, via
@@ -37,11 +37,11 @@ $akhandpatt-design-height: 1080;
 // so sets the gap between one verse and the next; the line axis separates the
 // Gurbani from its translation, transliteration and teeka. Held apart, the
 // reader can bind a verse's own lines together while still spacing verses
-// generously -- one value could only ever trade one against the other.
+// generously, where one value could only ever trade one against the other.
 //
 // Both are *unitless* custom properties rather than lengths so that the same
-// number can be shown to the reader and converted here -- one source of truth,
-// and the `vh` conversion cannot be bypassed by a caller passing `px`.
+// number can be shown to the reader and converted here. That keeps one source of
+// truth, and the `vh` conversion cannot be bypassed by a caller passing `px`.
 $akhandpatt-default-verse-spacing: 32;
 $akhandpatt-default-line-spacing: 14;
 
@@ -66,12 +66,12 @@ $akhandpatt-default-line-spacing: 14;
   }
 
   // `.slide-gurbani` is a heading whose words are each sized individually from
-  // the font-size setting, so its own font-size only ever sets the inline strut
-  // -- an effective minimum line height. The floor has to scale with the
-  // viewport: a fixed one would dominate on the preview, where the words are
-  // ~3x smaller, setting every line box itself and holding verses at a constant
-  // height however small the panel got. In `vh` it applies equally on both
-  // screens, keeping its purpose without breaking the scaled replica.
+  // the font-size setting, so its own font-size only ever sets the inline strut,
+  // an effective minimum line height. The floor has to scale with the viewport:
+  // a fixed one would dominate on the preview, where the words are ~3x smaller,
+  // setting every line box itself and holding verses at a constant height
+  // however small the panel got. In `vh` it applies equally on both screens,
+  // keeping its purpose without breaking the scaled replica.
   .slide-gurbani {
     font-size: akhandpatt-vh(45px);
   }

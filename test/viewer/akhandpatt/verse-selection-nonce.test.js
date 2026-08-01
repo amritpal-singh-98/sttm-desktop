@@ -17,8 +17,8 @@ const shabadDeck = read('main', 'viewer', 'ShabadDeck', 'ShabadDeck.jsx');
 
 describe('verse selection nonce', () => {
   it('is declared in the navigator schema, which is what syncs it to the viewer', () => {
-    // The store builds its state and its cross-window setters from this file, so
-    // a field missing here silently never reaches the presenter window.
+    // The store builds its state and cross-window setters from this file. A field
+    // missing here does not reach the presenter window.
     expect(navigatorSettings).toHaveProperty('verseSelectionNonce');
     expect(typeof navigatorSettings.verseSelectionNonce).toBe('number');
   });

@@ -7,7 +7,7 @@ import ViewerState from './store/ViewerState';
 // Deep import, not the `sttm-ui` barrel: this is the only component the
 // projection window needs from there, and the barrel's other fourteen exports
 // (search results, filter dropdowns, the voice wave) are navigator-only. There
-// is no bundler here -- Electron requires the transpiled modules directly -- so
+// is no bundler here, so Electron requires the transpiled modules directly and
 // importing the barrel would load all fifteen on every projection window open.
 import ErrorBoundary from '../common/sttm-ui/error-boundary';
 import { castToReceiver, appendMessage, requestSession, stopApp, tingle } from './utils';

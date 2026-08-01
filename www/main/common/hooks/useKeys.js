@@ -13,14 +13,13 @@ const TEXT_ENTRY = [
 
 /**
  * Keys that a focused control already acts on itself, paired with the control.
- * A shortcut must stay out of their way for two reasons: it would double-handle
- * the press, and -- because `useKeys` cancels the browser default for Space and
- * the vertical arrows -- it would take the key away from the control entirely.
+ * A shortcut must stay out of their way because it would handle the press twice.
+ * Since `useKeys` cancels the browser default for Space and the vertical arrows,
+ * it could also take the key away from the control.
  *
- * Every entry is deliberately narrow, listing only the keys that control truly
- * owns. The blanket form of this rule ("ignore shortcuts whenever a control has
- * focus") reads as obviously safe and silently removes most of the app's
- * keyboard, so each list below is the exhaustive set and nothing more.
+ * Each entry lists only the keys that control owns. Ignoring all shortcuts
+ * whenever a control has focus would remove most of the app's keyboard, so each
+ * list below is limited to the control's own keys.
  */
 const NATIVE_KEY_OWNERS = [
   {
@@ -32,15 +31,15 @@ const NATIVE_KEY_OWNERS = [
   },
   {
     // A slider steps on the arrows and jumps on Home/End/PageUp/PageDown. Space
-    // does nothing to it, so Space is left to the shortcuts -- which is what
-    // lets the reading be paused while the speed slider still holds focus.
+    // does nothing to it, so Space remains a shortcut. This lets the reading be
+    // paused while the speed slider still holds focus.
     selector: 'input[type="range"]',
     keys: ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown'],
   },
   {
     // In text entry the space bar is a character, not a shortcut. Enter and the
-    // arrows are deliberately left to the app: the search box relies on Enter
-    // opening the first result and on the arrows walking the result list.
+    // arrows remain app shortcuts: the search box relies on Enter opening the
+    // first result and on the arrows walking the result list.
     selector: TEXT_ENTRY,
     keys: ['Space'],
   },
@@ -52,9 +51,9 @@ const NATIVE_KEY_OWNERS = [
     // Not the arrows. They do move between the radios of a group natively, but
     // these controls keep DOM focus after a mouse click just as a button does,
     // so claiming the arrows would disable arrow-key line navigation until focus
-    // happened to move on. No radio in this app is reachable anyway -- each one
-    // is `display: none` behind a styled label -- so the trade would cost line
-    // navigation for nothing. Revisit if a radio group is ever exposed directly.
+    // happened to move on. Each radio in this app is `display: none` behind a
+    // styled label and cannot be focused directly. Revisit if a radio group is
+    // ever exposed directly.
     selector: 'input[type="checkbox"], input[type="radio"]',
     keys: ['Space'],
   },
@@ -81,12 +80,11 @@ export const shouldIgnoreShortcut = (event) => {
  * Bind an app-wide keyboard shortcut for as long as the component is mounted.
  *
  * Shortcuts here are global: they fire wherever focus happens to be. The only
- * presses withheld are the ones a focused control genuinely owns, listed in
- * `NATIVE_KEY_OWNERS` above -- which deliberately does *not* include Enter or
- * the arrows in text entry, because the search box needs them. A handler bound
- * to those keys therefore has to decide for itself whether it should act while
- * the operator is typing, as the Launchpad's verse-stepping handlers do by
- * checking what has focus.
+ * presses withheld are the ones a focused control owns, listed in
+ * `NATIVE_KEY_OWNERS` above. Enter and the arrows remain app shortcuts in text
+ * entry because the search box needs them. A handler bound to those keys must
+ * decide whether it should act while the operator is typing, as the Launchpad's
+ * verse-stepping handlers do by checking what has focus.
  *
  * @param {string} key A `KeyboardEvent.code`, e.g. 'Space', 'ArrowDown', 'Digit1'
  * @param {'single'|'combination'} shortcutType Whether Ctrl/Cmd must also be held

@@ -5,15 +5,8 @@
 /**
  * What a reading does when the database will not answer.
  *
- * A cold `Realm.open` in the viewer renderer can reject for a moment, so the
- * seed retries quickly. But a database that is locked, missing or on a mount
- * that has gone away does not come back in a few hundred milliseconds, and
- * giving up at that point leaves the operator with either an empty deck or the
- * previous reading's Gurbani, motionless, with nothing to say why. That is the
- * one failure this view must never present: a stopped reading that looks like a
- * running one.
- *
- * So the retry backs off and keeps going, and the deck says so.
+ * A short database outage retries quickly. Longer outages continue with backoff
+ * and keep the loading state visible rather than leaving an empty or stale deck.
  */
 const React = require('react');
 const { createRoot } = require('react-dom/client');

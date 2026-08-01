@@ -45,12 +45,12 @@ const ArrowIcon = ({ paneId }) => {
   /**
    * Would stepping to another Shabad mean anything here?
    *
-   * The arrows move `pane.activeShabad`, which is the operator's last deliberate
+   * The arrows move `pane.activeShabad`, which is the operator's last explicit
    * selection. A continuous Akhand Paatth reading loads the next Shabad just in
    * time and flows into it unattended, so after a while what is on screen is far
-   * ahead of that selection -- and "next" would throw the Paatth back to near
-   * where the last click was. The reading advances itself, so there is nothing
-   * left for the arrows to do either.
+   * ahead of that selection. "Next" would throw the Paatth back near the last
+   * click. The reading advances itself, so there is nothing left for the arrows
+   * to do either.
    *
    * Banis and ceremonies are finite, so they still step: this asks the same
    * question as the deck's `isInfiniteShabad`, from the state the navigator has.
@@ -94,8 +94,8 @@ const ArrowIcon = ({ paneId }) => {
     if (isInfiniteReading) {
       return;
     }
-    // The viewer renders nothing but the misc slide while this is set, so leaving
-    // it would silently swallow the click. See `viewer-entry-points.test.js`.
+    // The viewer renders only the misc slide while this is set, so leaving it
+    // would keep the requested Shabad hidden. See `viewer-entry-points.test.js`.
     if (isMiscSlide) {
       setIsMiscSlide(false);
     }

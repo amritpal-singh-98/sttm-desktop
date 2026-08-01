@@ -1,15 +1,13 @@
 /**
- * Keeps `LAYOUT_AFFECTING_SETTINGS` honest.
+ * Checks the settings included in `LAYOUT_AFFECTING_SETTINGS`.
  *
  * The Akhand Paatth deck holds the reader's place across a reflow by being told
  * that one happened. If a setting that changes a verse's height is missing from
- * that list, nothing breaks loudly -- the deck slides the reader's place
- * away when they adjust it, a defect that is easy to miss.
+ * that list, adjusting it can slide the reader's place away.
  *
- * So every setting the Slide subtree reads is partitioned here: it is either
+ * Every setting the Slide subtree reads is partitioned here: it is either
  * height-affecting, and named in the module's list, or height-neutral, and named
- * in the allow-list below. A new setting that nobody has classified fails the
- * build, which is the only way this list stays true as the subtree grows.
+ * in the allow-list below. A setting not present in either list fails this test.
  */
 const fs = require('fs');
 const path = require('path');
@@ -33,10 +31,9 @@ const EXTRA_SOURCES = [
 /**
  * Settings the Slide subtree reads that cannot change a verse's height.
  *
- * Kept in the test rather than the module because nothing in the app needs to
- * know them -- their only purpose is to make the partition below total, so that
- * "not in `LAYOUT_AFFECTING_SETTINGS`" is a decision someone made rather than
- * something nobody got round to.
+ * Kept in the test rather than the module because the app does not use them.
+ * They make the partition below total, so "not in
+ * `LAYOUT_AFFECTING_SETTINGS`" is explicit.
  */
 const HEIGHT_NEUTRAL_SETTINGS = [
   'announcements',
@@ -45,9 +42,8 @@ const HEIGHT_NEUTRAL_SETTINGS = [
   'themeBg',
   // Vishraams and Larivaar assist are rendered by adding a class to a word
   // (`bakePanktee`'s `getVishraamStyle`), never by inserting glyphs or spacing,
-  // so they recolour a verse without resizing it. `larivaar` itself does change
-  // the height -- it removes the spaces and so changes where lines wrap -- and
-  // is classified as height-affecting.
+  // so they recolour a verse without resizing it. `larivaar` removes spaces and
+  // changes where lines wrap, so it is classified as height-affecting.
   'vishraamType',
   'vishraamOption',
   'vishraamSource',
@@ -118,8 +114,8 @@ describe('buildLayoutRevision', () => {
   });
 
   it('is not confused by the two spacing axes swapping values', () => {
-    // The axes do different jobs, so a deck laid out 28/26 is not the same deck
-    // as one laid out 26/28 -- the token has to tell them apart.
+    // The axes do different jobs, so the token must distinguish a deck laid out
+    // 28/26 from one laid out 26/28.
     expect(buildLayoutRevision(base, { verseSpacing: 28, lineSpacing: 26 })).not.toBe(
       buildLayoutRevision(base, { verseSpacing: 26, lineSpacing: 28 }),
     );
@@ -163,7 +159,7 @@ describe('buildLayoutRevision', () => {
 
 describe('LAYOUT_AFFECTING_VIEWER_SETTINGS', () => {
   // The control writes through `setVerseSpacing` / `setLineSpacing`, so the two
-  // lists are really one contract split across a store boundary. If a third axis
+  // lists form one contract split across a store boundary. If a third axis
   // is ever added to the control it has to reach the anchor repair too.
   it('covers every spacing axis the control offers', () => {
     const control = fs.readFileSync(path.join(VIEWER_DIR, 'Slide', 'SpacingTools.jsx'), 'utf8');
@@ -178,11 +174,9 @@ describe('LAYOUT_AFFECTING_VIEWER_SETTINGS', () => {
   });
 
   /**
-   * The spacing axes are not the only viewer settings that move the deck --
-   * `containerPadding` is applied to the scrolled content itself, from
-   * `ShabadDeck` rather than from the Slide subtree, which is why scanning the
-   * subtree alone could never have caught it. So the deck's own viewer settings
-   * are partitioned here too.
+   * `containerPadding` also moves the deck. It is applied by `ShabadDeck` rather
+   * than the Slide subtree, so the deck's viewer settings are partitioned here
+   * too.
    */
   it('classifies every viewer setting the deck reads', () => {
     const deck = fs.readFileSync(path.join(VIEWER_DIR, 'ShabadDeck', 'ShabadDeck.jsx'), 'utf8');
@@ -242,8 +236,8 @@ describe('LAYOUT_AFFECTING_SETTINGS', () => {
 
   it('classifies every setting the Slide subtree reads exactly once', () => {
     // The two tests above pin the settings we already know matter. This one
-    // catches the setting nobody thought about: anything the subtree reads off
-    // `userSettings` has to be a deliberate member of one list or the other.
+    // catches an unclassified setting: anything the subtree reads from
+    // `userSettings` must be an explicit member of one list or the other.
     const read = new Set();
     readSlideSubtree().forEach(({ source }) => {
       const matches = source.match(/\buserSettings\.(\w+)/g) || [];
@@ -259,10 +253,9 @@ describe('LAYOUT_AFFECTING_SETTINGS', () => {
   });
 
   it('does not classify any setting as both', () => {
-    // Totality alone is not a partition. Without this, a key sitting in both
-    // lists satisfies the test above while the two lists state opposite reasons
-    // for it -- which is exactly how `content1`..`content3` came to be described
-    // as height-affecting in the module and height-neutral here at the same time.
+    // Totality alone is not a partition. A key in both lists would satisfy the
+    // test above while being described as both height-affecting and
+    // height-neutral.
     const both = LAYOUT_AFFECTING_SETTINGS.filter((name) => HEIGHT_NEUTRAL_SETTINGS.includes(name));
     expect(both).toEqual([]);
   });

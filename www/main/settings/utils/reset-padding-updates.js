@@ -13,9 +13,9 @@ export const DEFAULT_PADDING = {
  *
  * Container padding applies to both the slide deck and the Akhand Paatth deck,
  * so it always resets. The two spacing axes exist only in Akhand Paatth, where
- * the Spacing control takes the place of Padding Tools -- resetting those from
- * the slide view would silently discard a setting the operator cannot see, and
- * would not be undoable.
+ * the Spacing control takes the place of Padding Tools. Resetting those from the
+ * slide view would silently discard a setting the operator cannot see, and would
+ * not be undoable.
  *
  * Settings already at their default are left out so the button does not
  * broadcast writes that change nothing.

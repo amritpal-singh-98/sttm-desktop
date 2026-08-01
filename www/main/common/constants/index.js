@@ -7,7 +7,7 @@ export const DEFAULT_OVERLAY = 'none';
  * the Spacing control and `_verse-slide.scss` both work in.
  *
  * `verse` is the air around each verse, so it sets the gap between one verse and
- * the next; `line` is the air between the lines *inside* a verse -- the Gurbani
+ * the next. `line` is the air between the lines *inside* a verse: the Gurbani
  * and its translation, transliteration and teeka. Keeping the inner gap a little
  * tighter than the outer one is what visually binds a verse together.
  *

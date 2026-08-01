@@ -15,8 +15,8 @@ const { i18n } = remote.require('./app');
  * It keeps the `AutoPlayIcon` name, and the `autoplay-*` class names below, from
  * when it was a bare play button. Those names are shared with the
  * `autoplayToggle` user setting it reads and writes, so renaming the file alone
- * would separate it from the setting it is named after -- and renaming the
- * setting would migrate persisted user data for a cosmetic gain.
+ * would separate it from the setting it is named after, and renaming the setting
+ * would migrate persisted user data for a cosmetic gain.
  */
 
 const SIZE = 40;
@@ -62,11 +62,11 @@ PauseIcon.propTypes = {
   size: PropTypes.number,
 };
 
-// The steppers draw their glyphs rather than setting them as text. A text `+`
-// or minus sign is placed by the font's own metrics -- the baseline sits above
-// the box centre, with the descent reserved below it -- so inside a small round
-// button the mark lands visibly low, by an amount that varies with whichever
-// font the platform resolves. Drawing them centres the mark on the button by
+// The steppers draw their glyphs rather than setting them as text. A text `+` or
+// minus sign is placed by the font's own metrics, with the baseline above the
+// box centre and the descent reserved below it, so inside a small round button
+// the mark lands visibly low by an amount that varies with whichever font the
+// platform resolves. Drawing them centres the mark on the button by
 // construction, makes the weight explicit rather than a property of the font,
 // and matches how the play and pause marks above are already done.
 const STEP_ICON_STROKE = 3.5;
@@ -113,7 +113,7 @@ const AutoPlayIcon = ({ isSingleDisplay, minimizedBySingleDisplay }) => {
   // Binding it straight to `akhandpattScrollSpeed` made it feel broken: that
   // value only updates after a viewer->main->store->viewer IPC round-trip, so the
   // lagging store value fought the drag and snapped the thumb to a stale spot
-  // (drag to 25, land on 28) -- which read as the controls freezing.
+  // (drag to 25, land on 28), which read as the controls freezing.
   const [localSpeed, setLocalSpeed] = useState(akhandpattScrollSpeed);
   // The last value we pushed to the store. Distinguishing our own echo (store
   // catching up to what we sent) from a genuinely external change (the other

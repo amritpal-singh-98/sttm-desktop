@@ -21,10 +21,9 @@ describe('Akhand Paatth verse spacing', () => {
   // The operator scrolls the deck by what they see in the preview pane, so the
   // preview has to frame the same lines as the projection despite being a
   // fraction of its size. That only holds while every contribution to a verse's
-  // height scales with the viewport. A fixed length reintroduces exactly the
-  // divergence the scaled-replica rule prevents -- measured at 3.75 verses per
-  // preview screen against 5.69 on the projection -- so it is asserted rather
-  // than left to a comment a future change might not read.
+  // height scales with the viewport. A fixed length produced 3.75 verses per
+  // preview screen against 5.69 on the projection, so the declarations are
+  // checked here.
   describe('the scaled-replica property', () => {
     const body = withoutComments(ruleBody(source, '.akhandpatt-view'));
 
@@ -71,7 +70,7 @@ describe('Akhand Paatth verse spacing', () => {
 
   // Verses need more air around them than their own lines need between them, or
   // the deck reads as an undifferentiated column and the sangat cannot see where
-  // one verse ends. Asserted because it is the reason there are two axes at all.
+  // one verse ends. This is why the controls use two axes.
   it('separates verses more generously than the lines within one', () => {
     expect(DEFAULT_VERSE_SPACING).toBeGreaterThan(DEFAULT_LINE_SPACING);
   });
@@ -90,9 +89,9 @@ describe('Akhand Paatth verse spacing', () => {
   });
 
   // The two spacings cross from JavaScript into CSS through custom properties,
-  // which is the one boundary neither language checks: renaming the property on
-  // either side leaves both files valid, and the deck silently falls back to the
-  // defaults. Asserting the exact names on both sides is what closes it.
+  // which neither language checks across files. Renaming the property on either
+  // side leaves both files valid and makes the deck fall back to the defaults.
+  // The test compares the property names on both sides.
   it.each(['--akhandpatt-verse-spacing', '--akhandpatt-line-spacing'])(
     'writes %s in the deck and reads it in the stylesheet',
     (property) => {

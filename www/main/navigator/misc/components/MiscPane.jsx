@@ -17,7 +17,7 @@ export const MiscPane = () => {
           `Pane` renders each of these as a component type, so all three must be
           stable module-level components. Building one inline here would give it a
           new type on every render, and React would destroy and rebuild the whole
-          footer -- losing any click already in progress on the Quick Insert tray.
+          footer, losing any click already in progress on the Quick Insert tray.
         */}
         <Pane header={MiscHeader} content={MiscContent} footer={MiscFooter} />
       </DataLayer>

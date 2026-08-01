@@ -10,8 +10,7 @@
  * Getting it wrong is silent. The window is rebuilt either way, so the deck
  * still shows Gurbani; what is lost is the remembered reading position, and the
  * only visible symptom is that a reading resumes in the wrong place after a
- * remount. Source-scanning for the call cannot see that, because the call being
- * present is not the question -- whether it *runs* is.
+ * remount. Source-scanning for the call cannot show whether it runs.
  *
  * So this drives the real hook through the real `reading-position` module and
  * reads the decisions back out of the trace buffer the hook already writes for
@@ -185,10 +184,9 @@ describe('deciding whether a selection means "the reader moved"', () => {
 
     await render({ activeVerseId: 1, verseSelectionNonce: 8, mountedVerseRefs: {} });
 
-    // Rebuilding from the same seed looks exactly like a remount, so unless the
-    // drifted position is dropped first the resume wins and the click is lost.
-    // Asserting the *outcome* rather than the presence of the call is the point:
-    // a call that is present but unreachable would still pass a source scan.
+    // Rebuilding from the same seed has the same state as a remount. The outcome
+    // distinguishes an executed reset from a call that is present but
+    // unreachable.
     const seeds = trace().filter((entry) => entry.event === 'seed');
     expect(seeds.length).toBeGreaterThan(0);
     expect(seeds[seeds.length - 1].resumed).toBe(false);
@@ -227,10 +225,10 @@ describe('deciding whether a selection means "the reader moved"', () => {
 });
 
 /**
- * The other half of the same contract: when a reading has genuinely ended, the
+ * The other half of the same contract: when a reading has ended, the
  * remembered place must go with it. Left behind, it would later resume a *new*
- * reading of the same Shabad wherever the old one had drifted to -- which on an
- * unattended Akhand Paatth can be hours of Gurbani away from the selected line.
+ * reading of the same Shabad wherever the old one had drifted to, instead of at
+ * the selected line.
  */
 describe('ending a reading discards where it had got to', () => {
   let render;
@@ -278,15 +276,9 @@ describe('ending a reading discards where it had got to', () => {
 });
 
 /**
- * A misc slide -- a Quick Insert, an announcement, a blank screen -- takes the
- * deck off screen without ending the reading, so from inside the hook it is
- * indistinguishable from leaving the view unless it says so. It did not, and a
- * momentary Waheguru silently rewound the reading to the line it had opened at:
- * measured live, a reading that had run from verse 23295 to 23300 came back at
- * exactly 23295.
- *
- * The reader's expectation is the simple one. Put something up for a moment,
- * take it down, carry on from the line you were on.
+ * A misc slide (a Quick Insert, announcement, or blank screen) takes the deck off
+ * screen without ending the reading. The hook must distinguish this suspension
+ * from leaving the view so the reading resumes at its saved position.
  */
 describe('raising a misc slide keeps the reading', () => {
   let render;
@@ -352,8 +344,7 @@ describe('raising a misc slide keeps the reading', () => {
     });
 
     // Switching to slide view behind the misc slide ends the reading, and the
-    // deck never comes back to notice -- so the suspension has to lift here
-    // rather than waiting for a return that will not happen.
+    // deck does not return. The suspension therefore has to lift here.
     await render({
       activeVerseId: 2,
       verseSelectionNonce: 7,

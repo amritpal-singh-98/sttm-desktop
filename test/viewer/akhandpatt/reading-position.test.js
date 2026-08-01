@@ -7,10 +7,8 @@ import {
 /**
  * Resuming a reading across a deck remount.
  *
- * The distinction that matters is between a remount (same selection, resume in
- * place) and a deliberate new selection (open where the reader asked). Getting
- * that backwards is invisible in a short test session and ruinous during a
- * multi-day Akhand Paatth, so it is pinned here.
+ * The distinction is between a remount (same selection, resume in place) and an
+ * explicit new selection (open where the reader asked).
  */
 
 const SELECTION = 1200;
@@ -26,8 +24,8 @@ describe('reading position', () => {
   });
 
   it('does not resume into a different selection', () => {
-    // The reader deliberately opened something else; it must open where they
-    // asked, not hours downstream of the previous reading.
+    // A different selection must open where requested, not at the previous
+    // reading's saved position.
     rememberReadingPosition(SELECTION, 1387, 55123);
     expect(recallReadingPosition(4200)).toBeNull();
   });

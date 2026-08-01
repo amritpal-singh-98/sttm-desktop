@@ -9,20 +9,18 @@
  * component built inside `MiscPane`'s render body gets a new type every time and
  * React tears the whole footer down and builds it again rather than updating it.
  *
- * That is not merely wasteful. A browser only raises `click` when the press and
- * the release land on the same element, so a rebuild between the two silently
- * drops the click -- the tray appears to need a second press. A rebuilt button
- * also loses its `:hover` state and restarts its CSS transition, so a hovered
- * button visibly pulses while anything is re-rendering the navigator.
+ * A browser only raises `click` when the press and release land on the same
+ * element, so a rebuild between them drops the click. A rebuilt button also
+ * loses its `:hover` state and restarts its CSS transition.
  *
  * The navigator re-renders for reasons that have nothing to do with this tray
  * (the search pane writes to the same store slice, for one), so the tray has to
  * be robust to it rather than relying on the rest of the app staying quiet.
  *
  * These tests render the real `MiscPane`, `Pane`, `PaneFooter` and `MiscFooter`
- * and compare DOM node identity across a parent re-render -- the property that
- * actually matters. `MiscHeader` and `MiscContent` are stubbed: they are not
- * under test, and their own module graphs would make this brittle for no gain.
+ * and compare DOM node identity across a parent re-render, which is the property
+ * under test. `MiscHeader` and `MiscContent` are stubbed because they are not
+ * involved.
  */
 const React = require('react');
 const { createRoot } = require('react-dom/client');
@@ -31,8 +29,8 @@ const path = require('path');
 
 const { declaredProperties, ruleBody } = require('../../helpers/scss-rule');
 
-// `act` moved from `react-dom/test-utils` to `react` in 18.3. Support both, so
-// the suite neither warns today nor breaks when the pin moves.
+// React 18.3 exposes `act` from `react`; support earlier versions through
+// `react-dom/test-utils`.
 // eslint-disable-next-line global-require
 const act = React.act || require('react-dom/test-utils').act;
 
@@ -77,10 +75,9 @@ const trayButtons = (container) => [...container.querySelectorAll('.tray-item-ic
 /**
  * Render `Component` under a parent this returns a re-render trigger for.
  *
- * The parent builds a fresh element each time, so bumping it genuinely
- * re-renders the child. Passing a ready-made element instead would let React
- * bail out on reference equality and the tests would pass without ever
- * exercising a re-render.
+ * The parent builds a fresh element each time, so bumping it re-renders the
+ * child. Passing a ready-made element instead would let React bail out on
+ * reference equality.
  */
 const renderWithRerender = (container, Component) => {
   let bump;
@@ -126,8 +123,7 @@ describe('the Quick Insert tray across a navigator re-render', () => {
   });
 
   it('would lose them if the footer were built inside the render body', () => {
-    // The shape this guards against, so the test above cannot pass vacuously:
-    // a footer defined inline has a new type every render.
+    // A footer defined inline has a new type every render.
     const Footer = () => React.createElement('button', { className: 'tray-item-icon' }, 'x');
     const Inline = () =>
       React.createElement(Pane, {
@@ -152,8 +148,8 @@ describe('the Quick Insert tray across a navigator re-render', () => {
  *
  * The drawer lays its buttons out with `space-evenly` and sizes each to its own
  * content, so the row's geometry is a function of every button's box. Growing
- * the hovered button's box therefore re-runs the row's layout and shifts all of
- * its neighbours sideways -- the whole row twitches as the cursor crosses it.
+ * the hovered button's box therefore re-runs the row's layout and shifts its
+ * neighbours sideways as the cursor crosses it.
  *
  * Growing it with a transform has the same visual effect and no layout cost: a
  * transform is applied when the element is painted, after its box has been
@@ -162,7 +158,7 @@ describe('the Quick Insert tray across a navigator re-render', () => {
 describe('the Quick Insert tray hover', () => {
   // Properties that are resolved at paint time and so cannot move a sibling.
   // Anything not listed here participates in layout; add to this list only
-  // after checking that the property genuinely cannot affect the row's boxes.
+  // after checking that the property cannot affect the row's boxes.
   const PAINT_ONLY = [
     'transform',
     'background',

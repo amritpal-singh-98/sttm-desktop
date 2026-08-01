@@ -1,12 +1,6 @@
 /**
- * The two properties that decide whether a reading looks smooth on the hardware
- * in the Gurdwara, rather than on the machine it was written on.
- *
- * Both were regressions found by eye and confirmed by instrumenting the running
- * app: a projection that lurched around a position both windows agreed on, and
- * a projection that could only move in whole pixels while the operator's own
- * screen moved in halves. Neither is visible to a unit test of the hook, but
- * both reduce to arithmetic, and arithmetic can be pinned down exactly.
+ * Covers the correction pace between windows and the sub-pixel split used to
+ * paint smooth movement.
  */
 const fs = require('fs');
 const path = require('path');
@@ -71,9 +65,9 @@ describe('closing on the window being mirrored', () => {
   });
 
   it('holds a steady pace despite the two windows disagreeing', () => {
-    // The regression this exists to prevent. The follower took the whole error
-    // every frame -- which is what assigning the remote position amounts to --
-    // so the pixel of layout rounding that two differently-typeset windows will
+    // Taking the whole error each frame is equivalent to assigning the remote
+    // position directly. The pixel of layout rounding that two differently
+    // typeset windows can
     // always disagree by was applied in full, and a steady 3.3px/frame was
     // rendered as 2, 5, 2, 5: the lurch an operator sees as judder. Taking a
     // fraction of the error instead leaves the pace within a few percent of the
@@ -84,8 +78,7 @@ describe('closing on the window being mirrored', () => {
     let leader = 0;
     for (let frame = 0; frame < 600; frame += 1) {
       leader += stepPerFrame;
-      // The worst disagreement the anchor round-trip can produce: a whole pixel
-      // of layout rounding, alternating in sign every frame.
+      // Model a whole pixel of layout rounding, alternating in sign each frame.
       const target = leader + (frame % 2 ? 1 : -1);
       const advanced = position + stepPerFrame;
       const next = advanced + remoteCorrection(advanced, target);
@@ -176,7 +169,7 @@ describe('moving the deck relative to where it already is', () => {
     },
   });
 
-  it('trusts the position asked for while the container merely truncated it', () => {
+  it('uses the requested position when the container truncated it', () => {
     expect(currentScrollTop(120.75, 120)).toBe(120.75);
   });
 
@@ -188,12 +181,12 @@ describe('moving the deck relative to where it already is', () => {
   });
 
   it('holds the reading still while a Shabad inflates above it', () => {
-    // The regression this exists to prevent. An anchor settle compensates a
-    // prepended Shabad growing above the reader by pushing the deck down by the
-    // same amount, frame by frame, until the reflow stops. It measures that
+    // An anchor settle compensates a prepended Shabad growing above the reader
+    // by pushing the deck down by the same amount, frame by frame, until the
+    // reflow stops. It measures that
     // growth from content offsets, which say nothing about the scroll position,
-    // so nothing ever re-measures the position itself: a fraction dropped on one
-    // frame is dropped for good, and the next frame drops another.
+    // so nothing re-measures the position itself. A fraction dropped on one
+    // frame is dropped again on each later frame.
     const container = makeContainer();
     container.scrollTo(1000);
     const startedAt = paintedBy(container);
@@ -211,9 +204,7 @@ describe('moving the deck relative to where it already is', () => {
   });
 
   it('would let the reading slide away if it took the truncated position', () => {
-    // The same run, moving relative to what the container reports instead. This
-    // is not a hypothetical: it is what the settle did, and it is why this
-    // function exists. Asserted so the test above cannot pass vacuously.
+    // Comparison run: move relative to the container's reported position.
     const container = makeContainer();
     container.scrollTo(1000);
     const startedAt = paintedBy(container);
@@ -236,9 +227,7 @@ describe('two loops moving the deck in the same frame', () => {
   // Two of those loops can write the deck in the same frame. The scroll step
   // recomputes an absolute position from its own accumulator; the anchor settle
   // moves the deck relative to wherever it already is. Whether the reading lands
-  // in the same place either way is therefore worth asserting rather than
-  // assuming, and these two runs assert it -- and say what it would cost if it
-  // stopped being true.
+  // in the same place either way is checked in both orders below.
   const FRAMES = 60;
   const VELOCITY_PER_FRAME = 3.3;
   const GROWTH_PER_FRAME = 7.3;
@@ -274,8 +263,7 @@ describe('two loops moving the deck in the same frame', () => {
   });
 
   it('lost ground in both orders when the settle re-truncated its base', () => {
-    // Worth being exact about, because the loss looked like a race and was not.
-    // Taking the container's truncated position gave up about 35px of the 636px
+    // Taking the container's truncated position gives up about 35px of the 636px
     // asked for over these 60 frames, and running the two loops the other way
     // round moved that by a third of a pixel. The order was never what was wrong.
     const truncated = (requested, reported) => reported;
@@ -311,10 +299,9 @@ describe('who owns the sub-pixel offset', () => {
   });
 
   it('is cleared for the whole life of the view, not just while it scrolls', () => {
-    // The scroll loop returns early when paused and so registers no cleanup at
-    // all; hanging the clear off it would strand an offset -- and the stacking
-    // context that comes with it -- on the ordinary slide view after a wheel
-    // nudge on a paused deck.
+    // The scroll loop returns early when paused and registers no cleanup. Hanging
+    // the clear off it would leave an offset and its stacking context on the
+    // ordinary slide view after a wheel nudge on a paused deck.
     expect(hook).toMatch(/useEffect\(\(\)\s*=>\s*clearSubPixelOffset,\s*\[akhandpatt\]\)/);
   });
 });

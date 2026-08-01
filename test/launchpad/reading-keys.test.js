@@ -7,9 +7,8 @@
  *
  * The slide view advances the Gurbani one verse at a time, and the arrows are
  * how the operator does it. A continuous reading advances itself, so the same
- * keys have nothing to step -- and the selection they would move is the last
- * line the operator deliberately clicked, which the reading scrolled past long
- * ago. Pressing one threw the Paatth back to there.
+ * keys have nothing to step. The selection they would move is the last line the
+ * operator clicked, which the reading may have scrolled past.
  *
  * The press is stopped where it is raised rather than where it is acted on,
  * because one press can travel two hops: `Launchpad` raises `nextVerse`,
@@ -19,20 +18,19 @@
  *
  * Space is the other key the Launchpad owns. In the slide view it moves to the
  * home verse, which is also how a Quick Insert comes back down. A reading has
- * its own position, so Space plays and pauses it instead -- and that
- * replacement has to keep the way back from a Quick Insert, or the operator
- * loses their only keyboard route off a blank projection.
+ * its own position, so Space plays and pauses it instead. That replacement must
+ * retain the route back from a Quick Insert.
  *
  * This renders the real component and dispatches real key events, so it fails
  * if a guard is removed, if a new binding forgets it, or if a guard is computed
- * and then not consulted. Its neighbours -- the toolbar, navigator and add-ons
- * -- are stubbed out; none of them takes part in a key press.
+ * and then not consulted. Its neighbours (the toolbar, navigator, and add-ons)
+ * are stubbed out because none takes part in a key press.
  */
 const React = require('react');
 const { createRoot } = require('react-dom/client');
 
-// `act` moved from `react-dom/test-utils` to `react` in 18.3. Support both, so
-// the suite neither warns today nor breaks when the pin moves.
+// React 18.3 exposes `act` from `react`; support earlier versions through
+// `react-dom/test-utils`.
 // eslint-disable-next-line global-require
 const act = React.act || require('react-dom/test-utils').act;
 
@@ -159,9 +157,8 @@ describe('stepping the Gurbani with the arrow keys', () => {
   it.each(['ArrowDown', 'ArrowUp'])(
     '%s stays withheld while a misc slide covers the reading',
     (code) => {
-      // The reading is still the session -- it resumes when the slide comes
-      // down. Moving the selection behind the slide would only show up as a
-      // jump at that moment, which is the worst time to discover it.
+      // The reading remains the session and resumes when the slide comes down.
+      // Moving the selection behind the slide would cause a jump at that point.
       expect(
         stepsRaisedBy(code, {
           userSettings: { akhandpatt: true },
@@ -189,8 +186,8 @@ describe('Space', () => {
   });
 
   it('takes a misc slide down instead of toggling play', () => {
-    // Without this the key does nothing at all while a Quick Insert is up, and
-    // the operator has no way back to the reading except the mouse.
+    // Space remains the keyboard route back to the reading while Quick Insert
+    // is up.
     expect(pressing('Space', { ...READING, navigator: { isMiscSlide: true } })).toEqual([
       { isMiscSlide: false },
     ]);

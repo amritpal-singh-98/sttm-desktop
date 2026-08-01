@@ -6,9 +6,8 @@
  * Two ways a reading can come to a stop without saying so.
  *
  * The first is reaching the end of the Gurbani. The scroll comes to rest at the
- * bottom and nothing else changes, so a reading that has finished looks exactly
- * like one that has hung -- the failure this whole view exists to avoid. The
- * deck is told, and puts the control back to "start".
+ * bottom, which looks like a stalled reading unless the deck is notified. The
+ * deck then puts the control back to "start".
  *
  * The second is a fault inside the wheel glide. The glide books its own next
  * frame and a new gesture only starts one when none is booked, so a throw that

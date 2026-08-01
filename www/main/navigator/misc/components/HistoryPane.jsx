@@ -63,7 +63,7 @@ export const HistoryPane = ({ className, paneId }) => {
       setIsMiscSlide(false);
     }
     // Picking the entry you are already reading must still count as a selection,
-    // which `activeVerseId` alone cannot express -- see `ShabadText`.
+    // which `activeVerseId` alone cannot express. See `ShabadText`.
     setVerseSelectionNonce(verseSelectionNonce + 1);
 
     const currentPane = paneId || defaultPaneId;

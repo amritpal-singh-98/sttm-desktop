@@ -25,7 +25,7 @@ global.platform.ipc.on('sync-settings', () => {
   settings.init();
 });
 
-// A deck has just been created -- the in-app preview's `<webview>` handles this
+// A deck has just been created. The in-app preview's `<webview>` handles this
 // for itself in `ViewerContent`, but the presentation window is opened by the
 // main process, which has no access to the settings. It asks here instead.
 global.platform.ipc.on('viewer-window-ready', () => {

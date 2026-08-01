@@ -50,8 +50,8 @@ describe('readScrollAnchor / resolveAnchorScrollTop', () => {
     // `offsetTop` is measured from the nearest positioned ancestor, not the
     // scroll container, and the deck sets `position: relative`. Dropping the
     // correction for that skew would still round-trip within one window but put
-    // the follower a constant distance out -- so assert the stronger property:
-    // the anchor read at a given scroll position is the *same* whatever the skew.
+    // the follower a constant distance out. This also checks that the anchor at
+    // a given scroll position is unchanged by the skew.
     const reference = readScrollAnchor(previewDeck({ scrollTop: 611, padTop: 240 }));
     [40, -220, 1337].forEach((offsetOrigin) => {
       const deck = previewDeck({ scrollTop: 611, offsetOrigin, padTop: 240 });
@@ -74,8 +74,8 @@ describe('readScrollAnchor / resolveAnchorScrollTop', () => {
   });
 
   it('always selects the verse that actually spans the centre line', () => {
-    // A direct assertion on the binary search, independent of the round trip --
-    // an off-by-one that happened to cancel out would pass the tests above.
+    // This checks the binary search independently of the round trip because
+    // matching off-by-one errors could cancel each other.
     const verseHeight = [96, 310, 152, 152, 428, 96, 224, 152, 380, 118];
     const deck = previewDeck({ verseHeight, padTop: 200 });
     const verses = deck.querySelectorAll();
@@ -101,10 +101,9 @@ describe('readScrollAnchor / resolveAnchorScrollTop', () => {
     // centre, or steps back to the one above it, and nothing else in this suite
     // can tell those apart.
     //
-    // A verse occupies [top, top + height), so a centre line exactly on an edge
+    // A verse occupies [top, top + height), so a centre line on an edge
     // belongs to the verse beginning there. Getting this backwards would put the
-    // projection one verse behind the preview, but only at the exact positions
-    // real geometry reaches rarely -- which is the worst kind of wrong.
+    // projection one verse behind the preview at these infrequent positions.
     const deck = createDeck({
       verseIds: VERSE_IDS,
       verseHeight: 152,
@@ -122,8 +121,8 @@ describe('readScrollAnchor / resolveAnchorScrollTop', () => {
 
 describe('anchoring across two windows of different geometry', () => {
   it('puts the same content point on both centre lines', () => {
-    // The behaviour the whole sync exists for. Both decks must agree on the
-    // Gurbani, not the pixels -- the pixel offsets here differ by 2.3x.
+    // Both decks must agree on the Gurbani rather than the pixels; the pixel
+    // offsets here differ by 2.3x.
     const preview = previewDeck({ scrollTop: 700 });
     const projection = projectionDeck();
 
@@ -171,9 +170,9 @@ describe('anchoring across two windows of different geometry', () => {
 
 describe('the sub-pixel scroll split', () => {
   /**
-   * The scroll loop cannot put a fractional position into `scrollTop` -- Chromium
-   * quantises it to a whole physical pixel, measured on Electron 26 -- so it
-   * truncates and paints the remainder as a transform on the content. That
+   * The scroll loop cannot put a fractional position into `scrollTop` because
+   * Chromium quantises it to a whole physical pixel (measured on Electron 26).
+   * It truncates and paints the remainder as a transform on the content. That
    * transform moves the verses' bounding rects, which is how this module measures
    * them, so the two are coupled whether or not anyone intends them to be.
    */
@@ -212,9 +211,9 @@ describe('the sub-pixel scroll split', () => {
   it('resolves to a whole pixel, so a seek can land a fraction short', () => {
     // The one residual of the split. `resolveAnchorScrollTop` answers in whole
     // pixels, so seeking to an anchor drops the fraction the deck was painted
-    // with. Under a pixel, and taken fresh from the DOM each time rather than
-    // carried forward, so it cannot accumulate -- but it is real, and a change
-    // that coarsened the quantum would coarsen this with it.
+    // with. It is under a pixel and taken fresh from the DOM each time rather
+    // than carried forward, so it cannot accumulate. A coarser quantum would
+    // increase the shortfall.
     const painted = 703.75;
     const deck = previewDeck();
     deck.writeScrollPosition(painted);

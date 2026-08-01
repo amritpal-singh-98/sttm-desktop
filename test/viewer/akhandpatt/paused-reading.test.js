@@ -3,10 +3,8 @@
  */
 
 /**
- * A reading does not have to be playing to be a reading. The operator opens a
- * Shabad, reads down it by hand, and presses Play when the Jatha is ready --
- * paused is the state the deck spends most of its time in, and it is the state
- * it starts in.
+ * A reading can be navigated while paused, which is also the deck's initial
+ * state.
  *
  * While paused there is no frame loop, so the periodic just-in-time loader that
  * keeps the window full is not running. The only thing that can grow the window
@@ -142,10 +140,8 @@ describe('a reading that is not playing', () => {
   });
 
   /**
-   * The control. Every assertion below is that a read *did* happen, so first
-   * prove the harness can deliver a wheel event that reaches the hook at all --
-   * a listener attached to the wrong node would fail every test for the wrong
-   * reason.
+   * Confirms the harness delivers a wheel event to the hook before the loading
+   * cases run.
    */
   it('scrolls by wheel when there is room to move', async () => {
     await open(2000);
@@ -164,8 +160,8 @@ describe('a reading that is not playing', () => {
   /**
    * The case that has no room at all. A Shabad of one or two lines is shorter
    * than the viewport, so the wheel target is clamped to a position the reader
-   * is already at and the glide has nothing to do. Growth cannot be a
-   * side-effect of movement, or this reading can never continue.
+   * is already at and the glide has nothing to do. The wheel request must be
+   * able to trigger loading without movement.
    */
   it('loads the next Shabad from one too short to scroll', async () => {
     await open(400);
@@ -180,9 +176,9 @@ describe('a reading that is not playing', () => {
   });
 
   /**
-   * A read that fails leaves the window where it was, so every later wheel
-   * event asks for the same thing again. If asking depends on being able to
-   * move, the first failure is permanent.
+   * A failed read leaves the window in place, so a later wheel event asks for
+   * the same thing again. Loading must not depend on the first event moving the
+   * window.
    */
   it('asks again after a read fails', async () => {
     feed.readNextShabad.mockRejectedValueOnce(new Error('realm closed'));

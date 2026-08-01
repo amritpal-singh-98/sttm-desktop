@@ -6,11 +6,9 @@
  * The autoscroll loop is a `requestAnimationFrame` chain, so each frame is
  * responsible for booking the next one. Its body reads layout, syncs across
  * windows and drives the just-in-time loaders, any of which can throw: a revoked
- * Realm proxy, a detached element, a read that races a prune. If such a throw
- * escapes the frame, the booking never happens and the scroll stops for good --
- * silently, because a React error boundary cannot see a fault raised inside a
- * callback. On an unattended overnight reading nobody would notice until the
- * sangat did.
+ * Realm proxy, a detached element, or a read that races a prune. If a throw
+ * escapes the frame, the next frame is not booked and the scroll stops. A React
+ * error boundary cannot catch an error raised inside the callback.
  *
  * So this drives the real hook with a real fault: a container whose
  * `scrollHeight` throws, which is what a detached or revoked element does.
@@ -43,12 +41,11 @@ const tracedEvents = () => (window.__akhandLog || []).map((entry) => entry.event
 /* eslint-enable no-underscore-dangle */
 
 /**
- * Drives frames by hand. The loop under test books its own next frame, so the
- * only honest way to ask "did it book one?" is to hold the booking queue.
+ * Drives frames by hand. The loop under test books its own next frame, so this
+ * holds the booking queue to check whether it booked one.
  *
- * `pump` arms the injected fault only while the frame callbacks run, so the test
- * faults the frame body and nothing else -- effects legitimately read layout
- * outside a frame, and breaking those would be a different experiment.
+ * `pump` arms the injected fault only while the frame callbacks run. Effects
+ * also read layout outside a frame, so the fault is limited to the frame body.
  */
 const takeOverAnimationFrames = () => {
   const pending = new Map();

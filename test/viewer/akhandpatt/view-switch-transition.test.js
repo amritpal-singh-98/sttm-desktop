@@ -26,9 +26,8 @@ const CANNOT_ANIMATE_VISIBLY = {
 
 describe('switching into and out of Akhand Paatth view', () => {
   // `.shabad-deck` is the one element that survives the switch and changes
-  // class -- everything else in the deck is unmounted and rebuilt, and a fresh
-  // element has no previous computed style to transition from. So this rule is
-  // the only place the trap below can be sprung.
+  // class. Everything else in the deck is unmounted and rebuilt, so a fresh
+  // element has no previous computed style to transition from.
   const body = ruleBody(deckSource, '&.akhandpatt-view');
 
   // A blanket `transition` on every descendant of the viewer means the class
@@ -36,8 +35,8 @@ describe('switching into and out of Akhand Paatth view', () => {
   // rather than applying it. That cost a release: `padding-bottom: 10px` here
   // made the misc slide's centred text drift 5px downwards over 200ms when it
   // replaced a reading, which reads as the slide sliding into place. The rule
-  // is upstream and load-bearing for theme changes, so the fix is to declare
-  // nothing here that can animate -- and this test is what keeps it that way.
+  // is used for theme changes, so this rule must declare only properties that
+  // cannot animate visibly.
   it('declares nothing on the deck that the viewer-wide transition can animate', () => {
     const unreviewed = declaredProperties(body).filter(
       (property) => !(property in CANNOT_ANIMATE_VISIBLY),
@@ -45,9 +44,8 @@ describe('switching into and out of Akhand Paatth view', () => {
     expect(unreviewed).toEqual([]);
   });
 
-  // The premise of the test above. If the blanket transition ever goes away the
-  // constraint does too, and this should fail so someone re-reads it rather
-  // than leaving a rule enforcing a hazard that no longer exists.
+  // This records the dependency on the viewer-wide transition; without that
+  // transition, the property constraint above no longer applies.
   it('is constrained by a blanket transition it does not control', () => {
     expect(ruleBody(viewerSource, '#viewer-container')).toMatch(/\*\s*{[^}]*transition:/);
   });

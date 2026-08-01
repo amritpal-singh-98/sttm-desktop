@@ -22,16 +22,16 @@ global.platform = require('../../desktop_scripts');
  * NOTHING. Returning the draft makes easy-peasy assign it back onto the
  * *previous* committed state and then revoke it (see `simpleProduce` in
  * easy-peasy/dist), leaving a revoked proxy in the state tree. Every subsequent
- * dispatch then throws "Cannot perform 'get' on a proxy that has been revoked",
- * which silently kills the whole UI -- buttons and shortcuts stop responding
- * while non-React handlers (e.g. the viewer's native wheel listener) keep
- * working. Enforced by `test/store/no-draft-return.test.js`.
+ * dispatch then throws "Cannot perform 'get' on a proxy that has been revoked".
+ * Buttons and shortcuts stop responding while non-React handlers (e.g. the
+ * viewer's native wheel listener) keep working. Enforced by
+ * `test/store/no-draft-return.test.js`.
  */
 
 /**
- * Push a store change out to both deck instances -- the in-app preview
- * `<webview>` and, via the main process, the external presentation window -- so
- * the operator's pane and the sangat's screen stay laid out identically.
+ * Push a store change out to both deck instances: the in-app preview `<webview>`
+ * and, via the main process, the external presentation window. This keeps the
+ * operator's pane and the sangat's screen laid out identically.
  *
  * `settingType` names the slice of the deck's own store to apply it to; see
  * `ViewerState`, which mirrors these slices and generates the actions.
@@ -91,9 +91,8 @@ const GlobalState = createStore({
     // Akhand Paatth spacing, in reference-design pixels (see `_verse-slide.scss`).
     // `verseSpacing` is the air around a verse and so sets the gap between verses;
     // `lineSpacing` is the gap between the lines within one. Both sit beside
-    // `containerPadding` because they are the same kind of setting -- a viewer
-    // layout preference the reader adjusts live from the deck -- and so they
-    // inherit the Settings page's reset button.
+    // `containerPadding` as viewer layout preferences adjusted live from the
+    // deck, so they inherit the Settings page's reset button.
     verseSpacing: DEFAULT_VERSE_SPACING,
     lineSpacing: DEFAULT_LINE_SPACING,
     quickTools: false,
@@ -143,14 +142,14 @@ global.platform.ipc.on('userToken', (event, data) => {
  * so a deck only ever holds what it was told after it existed. That is enough
  * in the slide view, where the operator's next click brings a late window up to
  * date within seconds. A continuous reading has no next click: it can run for
- * hours untouched, so a deck that came up mid-reading -- a projector plugged in,
- * a presentation window re-opened -- would sit at the built-in defaults, with no
- * Shabad and no verse, and so render nothing at all until the reading ended.
+ * hours untouched, so a deck that came up mid-reading (for example, a newly
+ * connected projector or re-opened presentation window) would keep the built-in
+ * defaults, with no Shabad and no verse, until the reading ended.
  *
  * Only what the deck renders from is replayed. The rest of the navigator slice
  * is the operator's own working state (search results, history, favourites) and
  * has no bearing on what the sangat sees. `test/viewer/viewer-state-replay`
- * keeps this list honest against what the viewer subtree actually reads.
+ * compares this list with the fields the viewer subtree reads.
  */
 const VIEWER_NAVIGATOR_FIELDS = [
   'activeShabadId',
@@ -177,12 +176,11 @@ const VIEWER_NAVIGATOR_FIELDS = [
  * Bring a deck that has just become ready up to date with the live session.
  *
  * Changes are pushed one at a time as they happen, so a deck created *after* an
- * adjustment never saw it and starts at the built-in defaults -- the operator's
- * pane and the sangat's screen showing different things, which is exactly what
- * the broadcast exists to prevent. Decks are created on demand (the preview when
- * the navigator mounts, the presentation window when the operator opens one, or
- * when a display is plugged in), so replaying on arrival is what closes that
- * window.
+ * adjustment never saw it and starts at the built-in defaults. This can leave
+ * the operator's pane and the sangat's screen showing different things. Decks
+ * are created on demand (the preview when the navigator mounts, the presentation
+ * window when the operator opens one, or when a display is plugged in), so
+ * replaying on arrival closes that window.
  *
  * Of the layout slice only layout is replayed: `quickToolsOpen` and
  * `paddingToolsOpen` are the operator's own panel state, meaningful solely to

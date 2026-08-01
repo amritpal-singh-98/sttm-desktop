@@ -4,10 +4,8 @@
 
 /**
  * Loading the next Shabad is a database read, and the reader can choose a
- * different Shabad while it is in flight. If the result of the old read were
- * then appended, the reading would silently gain Gurbani that does not follow
- * from what is on screen -- and during an Akhand Paatth, wrong Gurbani in the
- * right place is worse than none.
+ * different Shabad while it is in flight. Appending the old result would add
+ * Gurbani that does not follow the content on screen.
  *
  * The loaders guard against it by re-checking the window boundary they read
  * from before mutating anything. That guard is invisible to any test that lets
@@ -57,7 +55,7 @@ const deferred = () => {
 };
 
 /**
- * Holds the frame queue so time can be advanced deliberately. The just-in-time
+ * Holds the frame queue so the test can advance time. The just-in-time
  * loaders are sampled on an interval, so a load only happens if the test lets
  * enough time pass between frames.
  */
@@ -205,8 +203,8 @@ describe('a Shabad read that finishes after the reader has moved on', () => {
   };
 
   /**
-   * The control. Everything below asserts an append did *not* happen, which a
-   * broken instrument would also report, so first prove one can be seen at all.
+   * Confirms that the harness observes an append before testing discarded
+   * results.
    */
   test('is appended when the reader has stayed put', async () => {
     const next = deferred();
@@ -247,8 +245,8 @@ describe('a Shabad read that finishes after the reader has moved on', () => {
 
   /**
    * A read that fails must not be mistaken for "there is nothing after this".
-   * Latching the end flag would stop the reading permanently at whatever verse
-   * the failure happened on, with no way back short of reopening the Shabad.
+   * Latching the end flag would stop the reading at the failed verse until the
+   * Shabad was reopened.
    */
   test('does not seal off the reading when a read fails', async () => {
     feed.readNextShabad.mockRejectedValue(new Error('realm closed'));
@@ -303,7 +301,7 @@ describe('a Shabad read that finishes after the reader has moved on', () => {
       };
     };
 
-    /** `show` awaits the seed read, which is exactly what must not happen here. */
+    /** Unlike `show`, this does not await the seed read. */
     const choose = async (seedShabadId) => {
       await act(async () => {
         root.render(React.createElement(Harness, { seedShabadId }));
@@ -334,9 +332,8 @@ describe('a Shabad read that finishes after the reader has moved on', () => {
 
     /**
      * The damaging variant. A stale read that reports the source has ended
-     * would latch the end flag, and nothing on the seed's success path clears
-     * it again -- so the replacement reading would scroll to the end of its own
-     * Shabad and stop there for good.
+     * would latch the end flag, and the seed's success path does not clear it.
+     * The replacement reading would then stop at the end of its own Shabad.
      */
     test('a stale end-of-source does not seal off the replacement reading', async () => {
       const next = deferred();

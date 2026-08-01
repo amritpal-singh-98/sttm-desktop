@@ -4,9 +4,9 @@
 
 /**
  * `shouldIgnoreShortcut` decides whether a global keyboard shortcut is allowed to
- * fire for a given keydown. It is the broadest shared keyboard path used by
- * Akhand Paatth: every shortcut in the app -- including the arrow keys that drive
- * line navigation during a live programme -- passes through it.
+ * fire for a given keydown. It is the shared keyboard path used by Akhand Paatth.
+ * All app shortcuts pass through it, including the arrows used for line
+ * navigation.
  *
  * The suite is in two halves. The first calls the predicate directly, which is
  * where the policy lives and where it is cheapest to state exhaustively. The
@@ -15,9 +15,8 @@
  * still lost if the browser default was already cancelled by the time the
  * predicate ran.
  *
- * jsdom is the right environment here (unlike the scroll-geometry suites): the
- * predicate uses only DOM *API* -- `closest`, `matches`, `instanceof Element` --
- * and no layout, all of which jsdom implements faithfully.
+ * The predicate uses DOM APIs (`closest`, `matches`, and `instanceof Element`)
+ * but does not read layout, so jsdom provides what this suite needs.
  */
 const React = require('react');
 const { createRoot } = require('react-dom/client');
@@ -25,8 +24,8 @@ const PropTypes = require('prop-types');
 const { shouldIgnoreShortcut, useKeys } = require('../../../www/main/common/hooks/useKeys');
 const Switch = require('../../../www/main/common/sttm-ui/switch/Switch').default;
 
-// `act` moved from `react-dom/test-utils` to `react` in 18.3. Support both, so
-// the suite neither warns today nor breaks when the pin moves.
+// React 18.3 exposes `act` from `react`; support earlier versions through
+// `react-dom/test-utils`.
 // eslint-disable-next-line global-require
 const act = React.act || require('react-dom/test-utils').act;
 
@@ -72,14 +71,9 @@ describe('shouldIgnoreShortcut', () => {
 
   describe('the search box', () => {
     /**
-     * REGRESSION GUARD, and the reason this suite is phrased as a requirement
-     * rather than as a description of the code.
-     *
-     * A blanket "ignore shortcuts while an input has focus" rule reads as
-     * obviously safe and silently removed most of the app's keyboard: Enter no
-     * longer opened the first result, the arrows no longer walked the results,
-     * and every Ctrl combination died -- all while the operator was typing,
-     * which is most of the time.
+     * Ignoring shortcuts whenever an input has focus would block Enter from
+     * opening the first result, the arrows from walking results, and Ctrl
+     * combinations while the operator is typing.
      */
     const searchBox = () => mount('<input id="q" type="search" class="input-box" />')('#q');
 
@@ -98,11 +92,9 @@ describe('shouldIgnoreShortcut', () => {
     });
 
     /**
-     * REGRESSION GUARD. `useKeys` cancels the browser default for Space, so
-     * letting the shortcut layer see it at all meant the character never
-     * reached the query -- multi-word search was impossible. `InputBox` used to
-     * paper over this by re-typing the space itself, but only for two of the
-     * search types, so the other modes simply swallowed it.
+     * `useKeys` cancels the browser default for Space, so letting the shortcut
+     * layer see it prevents the character from reaching the query. Re-typing
+     * Space in `InputBox` covers only two search types.
      */
     it('keeps the space bar, so a query can contain more than one word', () => {
       expect(shouldIgnoreShortcut(keydown(searchBox(), 'Space'))).toBe(true);
@@ -121,10 +113,10 @@ describe('shouldIgnoreShortcut', () => {
 
   describe('a slider (range input)', () => {
     /**
-     * REGRESSION GUARD. `useKeys` cancels Space and the vertical arrows for
+     * `useKeys` cancels Space and the vertical arrows for
      * every keydown it does not ignore, so a single unrelated `useKeys('Space')`
-     * elsewhere in the document took the arrows off every slider in the app --
-     * the six in Settings as well as the Akhand Paatth speed slider.
+     * elsewhere in the document could take the arrows off every slider in the
+     * app, including the six in Settings and the Akhand Paatth speed slider.
      */
     const slider = () => mount('<input id="speed" type="range" />')('#speed');
 
@@ -155,10 +147,9 @@ describe('shouldIgnoreShortcut', () => {
 
   describe('a focused button', () => {
     /**
-     * REGRESSION GUARD. A button keeps DOM focus after a mouse click, so a
-     * blanket "ignore shortcuts while a button is focused" rule silently kills
-     * arrow-key line navigation until focus moves elsewhere. Only the keys the
-     * button acts on natively may be suppressed.
+     * A button keeps DOM focus after a mouse click. Ignoring all shortcuts while
+     * it is focused would block arrow-key line navigation until focus moved.
+     * Only the keys the button acts on natively may be suppressed.
      */
     it('still allows arrow-key navigation', () => {
       const $ = mount('<button id="b">go</button>');
@@ -183,16 +174,10 @@ describe('shouldIgnoreShortcut', () => {
 
   describe('a checkbox or radio', () => {
     /**
-     * REGRESSION GUARD. Space is the only way to operate one of these from the
-     * keyboard, and `useKeys` cancels the browser default for Space on every
-     * keydown it does not withhold. Because the navigator binds Space for the
-     * intelligent spacebar, focusing any switch in Settings and pressing Space
-     * advanced the slide instead of toggling the switch -- including on the
-     * Akhand Paatth toggle, which is itself one of these controls.
-     *
-     * Measured against the running app before this entry existed: with Settings
-     * open there are 24 checkbox and radio inputs in the navigator, 16 of them
-     * visible, and Space moved none of them.
+     * Space operates these controls from the keyboard, and `useKeys` cancels the
+     * browser default for Space on each keydown it does not withhold. Without
+     * this rule, the navigator's Space binding advances the slide instead of
+     * toggling a focused Settings switch, including the Akhand Paatth toggle.
      */
     const controls = () =>
       mount('<input id="c" type="checkbox" /><input id="r" type="radio" name="g" />');
@@ -232,10 +217,8 @@ describe('useKeys', () => {
    * The two are not the same contract. `useKeys` cancels the browser default
    * for Space and the vertical arrows so that a shortcut bound to them is not
    * fighting the page scroll. Whether a character survives therefore depends on
-   * the *order* of two statements inside the hook -- the withholding check has
-   * to come first -- and no assertion about the predicate can see that order.
-   * Reversing those two statements is a plausible tidy-up that leaves the
-   * predicate answering perfectly correctly while multi-word search is broken.
+   * statement order inside the hook: the withholding check must come first.
+   * Predicate-only assertions cannot cover that ordering.
    */
   const Probe = ({ code }) => {
     useKeys(code, 'single', () => {});
@@ -284,9 +267,9 @@ describe('useKeys', () => {
   /**
    * Mounting the real `Switch`, not hand-written markup, because the defect this
    * guards was invisible to markup written by the test: it depended on what the
-   * component actually renders. `Switch` puts a genuine checkbox behind a styled
-   * label and moves it off-screen, which leaves it focusable -- so the operator
-   * can tab to it, and Space has to reach it.
+   * component actually renders. `Switch` puts a checkbox behind a styled label
+   * and moves it off-screen, which leaves it focusable. The operator can tab to
+   * it, so Space has to reach it.
    */
   it('leaves the space bar alone on a settings switch', () => {
     bind('Space');
@@ -309,7 +292,7 @@ describe('useKeys', () => {
 
   /**
    * The other half of the same contract: where no control owns the key, the
-   * default really is cancelled. Without this, the guard could be widened to
+   * default is cancelled. Without this, the guard could be widened to
    * everything and the two tests above would still pass while every shortcut in
    * the app fought the page scroll.
    */

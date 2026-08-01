@@ -5,9 +5,9 @@
  * instance that produced it. That instance is opened per query in
  * {@link module:banidb/realm-search} and is reclaimed once a newer
  * `Realm.open` supersedes it (see the "multiple Realm.open calls" TODO there).
- * When it is reclaimed, every proxy it handed out is revoked, and any later
- * access -- including the structural walk immer performs on the store slice that
- * still references them (`navigator.searchData`) -- throws
+ * When it is reclaimed, every proxy it handed out is revoked. Any later access,
+ * including the structural walk immer performs on the store slice that still
+ * references them (`navigator.searchData`), then throws
  * `Cannot perform 'get' on a proxy that has been revoked`, unmounting the UI.
  *
  * This is especially easy to hit in Akhand Paatth mode, whose continuous scroll

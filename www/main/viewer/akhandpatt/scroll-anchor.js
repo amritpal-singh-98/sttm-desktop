@@ -5,13 +5,13 @@
  * run the same scroll loop, but lay the Gurbani out at different sizes, so a
  * pixel offset means nothing to the other window. What both agree on is the
  * *content*: which verse the centre line sits on, and how far through that verse
- * it is. That pair -- `{ verseId, fraction }` -- is the anchor.
+ * it is. That pair, `{ verseId, fraction }`, is the anchor.
  *
  * The two functions are exact inverses within a window: `readScrollAnchor`
  * turns a scroll position into an anchor, `resolveAnchorScrollTop` turns an
  * anchor back into the scroll position that puts it on the centre line. So the
  * preview reads its anchor, the external display resolves it, and both show the
- * same line -- regardless of viewport size, font size, or which verses each
+ * same line, regardless of viewport size, font size, or which verses each
  * window happens to have loaded.
  *
  * Sending the anchor between windows is the hook's job; this module only
@@ -30,7 +30,7 @@ import { mountedVerses, verseElement, verseIdOf } from './verse-elements';
 // The probe's rect carries the sub-pixel transform the scroll loop leaves on the
 // content, and `container.scrollTop` is short by exactly that fraction. Together
 // they describe the position actually painted, which is what an anchor should
-// name -- so this reads the same anchor a container with unlimited scroll
+// name, so this reads the same anchor a container with unlimited scroll
 // precision would have given.
 const offsetToContentDelta = (container, probe) =>
   probe.getBoundingClientRect().top -
