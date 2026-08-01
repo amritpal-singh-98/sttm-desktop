@@ -4,6 +4,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { parseSync, traverse } = require('@babel/core');
 const {
   currentScrollTop,
   remoteCorrection,
@@ -277,15 +278,36 @@ describe('two loops moving the deck in the same frame', () => {
 });
 
 describe('who owns the sub-pixel offset', () => {
-  const hook = fs.readFileSync(
-    path.join(__dirname, '../../../www/main/viewer/akhandpatt/useAkhandpattScroll.js'),
-    'utf8',
+  const hookPath = path.join(
+    __dirname,
+    '../../../www/main/viewer/akhandpatt/useAkhandpattScroll.js',
   );
+  const ast = parseSync(fs.readFileSync(hookPath, 'utf8'), {
+    filename: hookPath,
+    cwd: path.join(__dirname, '../../..'),
+    ast: true,
+    code: false,
+  });
+
+  const isMember = (node, object, property) =>
+    node &&
+    node.type === 'MemberExpression' &&
+    node.property.name === property &&
+    node.object.type === 'MemberExpression' &&
+    node.object.property.name === object;
 
   it('is written and cleared in one place each', () => {
     // A second writer would compete with the scroll for the same transform, and
     // whichever wrote last would decide where the deck appeared to be.
-    expect(hook.match(/\.style\.transform\s*=/g)).toHaveLength(2);
+    const writes = [];
+    traverse(ast, {
+      AssignmentExpression: ({ node }) => {
+        if (isMember(node.left, 'style', 'transform')) {
+          writes.push(node.left.loc.start.line);
+        }
+      },
+    });
+    expect(writes).toHaveLength(2);
   });
 
   it('is never re-truncated by a caller working out its own base', () => {
@@ -295,13 +317,52 @@ describe('who owns the sub-pixel offset', () => {
     // two that only know how far to move go through `moveScrollTopBy`, which
     // picks the base once. A caller reaching for `scrollTop` here is reaching
     // for the truncated one.
-    expect(hook).not.toMatch(/setScrollTop\([^;]*\.scrollTop\s*[+-]/);
+    const relative = [];
+    traverse(ast, {
+      CallExpression: (callPath) => {
+        const { callee } = callPath.node;
+        if (callee.type !== 'Identifier' || callee.name !== 'setScrollTop') {
+          return;
+        }
+        callPath.traverse({
+          BinaryExpression: ({ node }) => {
+            const relativeToScrollTop = (side) =>
+              side.type === 'MemberExpression' && side.property.name === 'scrollTop';
+            if (
+              ['+', '-'].includes(node.operator) &&
+              (relativeToScrollTop(node.left) || relativeToScrollTop(node.right))
+            ) {
+              relative.push(node.loc.start.line);
+            }
+          },
+        });
+      },
+    });
+    expect(relative).toEqual([]);
   });
 
   it('is cleared for the whole life of the view, not just while it scrolls', () => {
     // The scroll loop returns early when paused and registers no cleanup. Hanging
     // the clear off it would leave an offset and its stacking context on the
     // ordinary slide view after a wheel nudge on a paused deck.
-    expect(hook).toMatch(/useEffect\(\(\)\s*=>\s*clearSubPixelOffset,\s*\[akhandpatt\]\)/);
+    const deps = [];
+    traverse(ast, {
+      CallExpression: ({ node }) => {
+        const { callee, arguments: args } = node;
+        if (callee.type !== 'Identifier' || callee.name !== 'useEffect') {
+          return;
+        }
+        const [effect, dependencies] = args;
+        const clearsOffset =
+          effect &&
+          effect.type === 'ArrowFunctionExpression' &&
+          effect.body.type === 'Identifier' &&
+          effect.body.name === 'clearSubPixelOffset';
+        if (clearsOffset && dependencies && dependencies.type === 'ArrayExpression') {
+          deps.push(dependencies.elements.map((element) => element.name));
+        }
+      },
+    });
+    expect(deps).toEqual([['akhandpatt']]);
   });
 });

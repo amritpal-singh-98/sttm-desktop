@@ -1,8 +1,7 @@
 const fs = require('fs');
 const path = require('path');
-const { parseSync, traverse } = require('@babel/core');
+const { ROOT, moduleSpecifiers, sourceFiles } = require('./helpers/module-specifiers');
 
-const ROOT = path.join(__dirname, '..');
 const SOURCE_DIRS = ['www/main', 'test'];
 const EXTENSIONS = ['', '.js', '.jsx', '.json'];
 
@@ -12,18 +11,6 @@ const EXTENSIONS = ['', '.js', '.jsx', '.json'];
 // which is gitignored, so map them back onto the sources they are built from.
 const BUILD_OUTPUT_ENTRY = path.join(ROOT, 'www/main/desktop_index.js');
 const BUILD_OUTPUT_PREFIX = './js/';
-
-const walk = (dir, out = []) => {
-  fs.readdirSync(dir, { withFileTypes: true }).forEach((entry) => {
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) {
-      walk(full, out);
-    } else if (/\.jsx?$/.test(entry.name)) {
-      out.push(full);
-    }
-  });
-  return out;
-};
 
 const resolves = (fromFile, specifier) => {
   const base =
@@ -36,37 +23,11 @@ const resolves = (fromFile, specifier) => {
   return candidates.some((candidate) => fs.existsSync(candidate));
 };
 
-const relativeSpecifiers = (file) => {
-  const ast = parseSync(fs.readFileSync(file, 'utf8'), {
-    filename: file,
-    cwd: ROOT,
-    ast: true,
-    code: false,
-  });
-  const found = [];
-  const collect = (value) => {
-    if (typeof value === 'string' && value.startsWith('.')) {
-      found.push(value);
-    }
-  };
-  traverse(ast, {
-    ImportDeclaration: ({ node }) => collect(node.source.value),
-    ExportNamedDeclaration: ({ node }) => node.source && collect(node.source.value),
-    ExportAllDeclaration: ({ node }) => collect(node.source.value),
-    CallExpression: ({ node }) => {
-      const isRequire = node.callee.type === 'Identifier' && node.callee.name === 'require';
-      const isDynamicImport = node.callee.type === 'Import';
-      const [first] = node.arguments;
-      if ((isRequire || isDynamicImport) && first && first.type === 'StringLiteral') {
-        collect(first.value);
-      }
-    },
-  });
-  return found;
-};
+const relativeSpecifiers = (file) =>
+  moduleSpecifiers(file).filter((specifier) => specifier.startsWith('.'));
 
 describe('every relative import', () => {
-  const files = SOURCE_DIRS.flatMap((dir) => walk(path.join(ROOT, dir)));
+  const files = SOURCE_DIRS.flatMap((dir) => sourceFiles(path.join(ROOT, dir)));
 
   it('is looked for across the whole source tree', () => {
     expect(files.length).toBeGreaterThan(100);
