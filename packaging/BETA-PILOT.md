@@ -14,7 +14,7 @@ Everything below is in `package.json`, apart from one added file.
 | Change | Reason |
 | --- | --- |
 | `productName` -> `SikhiToTheMax Beta` | Electron derives `userData` from `productName`, so the beta automatically gets its own `%APPDATA%\SikhiToTheMax Beta` -- separate preferences, Gurbani database, auth token and single-instance lock. Also gives it a separate install directory and Start Menu entry. |
-| `version` -> `9.3.2-beta.0` | Mirrors the `master`/beta track that `packaging/release` produces. It also makes `electron-updater` accept prereleases: `allowPrerelease` defaults to true when the running app's own version has a prerelease component, so no code change is needed for the beta to see `beta.1`, `beta.2`, and so on. |
+| `version` -> a `9.3.2-beta.N` prerelease | Mirrors the `master`/beta track that `packaging/release` produces. It also makes `electron-updater` accept prereleases: `allowPrerelease` defaults to true when the running app's own version has a prerelease component, so no code change is needed for the beta to see `beta.1`, `beta.2`, and so on. |
 | `build.win.icon` -> `assets/STTM-beta.ico`, `build.mac.icon` -> `assets/STTM-beta.icns` | Same as the official beta track. Makes the two apps distinguishable in the taskbar. |
 | `build.appId` -> `org.khalisfoundation.sttm.beta` | **The one deliberate divergence from `packaging/release`.** NSIS derives its uninstall registry key from `UUID.v5(appId)`, so sharing the upstream `appId` would make this installer treat an existing stable SikhiToTheMax install as the same product and uninstall it. The point of the pilot is that the operator can fall back to the stable app, so the two must coexist. Confirmed after installing: the beta registers under `324199ed-7dd4-58ac-848a-b7db64ec13f4`, where the stable app would use `d1816815-e720-53cb-a6b9-090f127c4be2`. |
 | `build.publish` -> GitHub provider on the fork | Upstream publishes to `s3://sttm-releases`. Left alone, a pilot build would poll the *maintainers'* beta channel and could replace itself with an unrelated build mid-programme. Pointing it at the fork also means fixes can be shipped to the pilot machine during testing. |
@@ -106,9 +106,10 @@ from the tag's prerelease identifier and requests `beta.yml` first.
 Create a **pre-release** on the fork tagged `v<version>`, and attach both files:
 
 ```sh
-gh release create v9.3.2-beta.0 --repo amritpal-singh-98/sttm-desktop --prerelease \
-  --title "Akhand Paatth infinite scroll -- beta 0" \
-  builds/SikhiToTheMaxSetup-9.3.2-beta.0.exe builds/beta.yml
+$VERSION = "9.3.2-beta.1"
+gh release create "v$VERSION" --repo amritpal-singh-98/sttm-desktop --prerelease `
+  --title "Akhand Paatth infinite scroll -- $VERSION" `
+  "builds/SikhiToTheMaxSetup-$VERSION.exe" builds/beta.yml
 ```
 
 The same can be done through the GitHub web interface: *Releases* -> *Draft a new release*, create
