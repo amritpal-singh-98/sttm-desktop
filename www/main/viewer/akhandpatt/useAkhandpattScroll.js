@@ -1588,8 +1588,10 @@ export const useAkhandpattScroll = ({
       // Rate-limiting this to a nominal frame was measured to make things worse:
       // at 60Hz it never fired, and above 60Hz it fired the wrong way, holding a
       // 144Hz display to every third frame, a *lower* anchor rate than a 60Hz
-      // display gets. Sending costs 0.0022ms and receiving 0.059ms, so even at
-      // 144Hz the path is under 1% of a thread measured 89% idle.
+      // display gets. Sending costs 0.0022ms. Receiving costs under 0.05ms on
+      // both arms of the receiver, which measured within noise of each other
+      // (0.045ms scrolling, 0.047ms paused), so even at 144Hz the path is under
+      // 1% of a thread measured 91% idle.
       //
       // A follower's position is not its own to publish.
       if (isFollowing()) {

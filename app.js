@@ -636,9 +636,10 @@ app.on('ready', () => {
       // Chromium stops requestAnimationFrame in an occluded window (and in its webview
       // guests), so alt-tabbing away froze the preview while the projection carried on
       // under its own velocity. On returning, the preview asserted its stale position
-      // and snapped the projection backwards in front of the sangat. STTM schedules no
-      // idle animation of its own, so lifting the throttle costs nothing except while a
-      // continuous scroll is running.
+      // and snapped the projection backwards in front of the sangat. That loop runs for
+      // as long as Akhand Paatth mode is selected, not only while a scroll is running,
+      // and was measured to leave the guest 98.6% idle paused and 93.0% scrolling. No
+      // other view schedules an animation, so in every other mode nothing is lifted.
       backgroundThrottling: false,
       nodeIntegration: true,
       enableRemoteModule: true,
