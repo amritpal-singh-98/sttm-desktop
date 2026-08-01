@@ -20,8 +20,13 @@ const MAX_CRASH_LOG_BYTES = 512 * 1024;
  * state without assuming a cause for the error.
  *
  * A caught error unmounts the subtree, so the deck loses its scroll state and
- * remounts fresh. `akhandpatt/reading-position` is what lets an Akhand Paatth
- * resume in place rather than restart from the operator's last selection.
+ * remounts fresh. `akhandpatt/reading-position` holds the position in module
+ * state, so a fault caught by the viewer's own boundary resumes in place. A
+ * fault caught by the navigator's boundary recreates the `<webview>` that hosts
+ * the preview deck, which reloads `viewer.html` into a new JavaScript context
+ * and loses that module state, so the reading restarts from the operator's last
+ * selection. That is still a recovery: without a boundary a render fault in
+ * either renderer leaves a blank window and no reading at all.
  *
  * The crash log is written to `sttm-crash.log` under the app's userData dir so
  * issues that only reproduce on a user's machine can still be diagnosed.
