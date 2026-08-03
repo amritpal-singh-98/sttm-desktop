@@ -19,13 +19,23 @@ const ErrorBoundary = require('../../www/main/common/sttm-ui/error-boundary/Erro
 
 const RETRY_DELAY_MS = 250;
 const MAX_AUTO_RETRIES = 3;
+const HEALTHY_MS = 1000;
 
 // Flipped from outside the render rather than decremented inside it, so a
 // double render in development mode cannot consume a fault the test did not
 // intend to spend.
 let shouldThrow = false;
+// Thrown from an effect rather than from the render body. React runs effects
+// after the commit, so this is the class of fault that reaches the boundary
+// only once the subtree has already rendered successfully.
+let shouldThrowInEffect = false;
 
 const Child = () => {
+  React.useEffect(() => {
+    if (shouldThrowInEffect) {
+      throw new Error('effect fault');
+    }
+  });
   if (shouldThrow) {
     throw new Error('render fault');
   }
@@ -68,6 +78,13 @@ const mount = (props = {}) => {
         jest.advanceTimersByTime(RETRY_DELAY_MS);
       });
     },
+    // Lets the remounted subtree prove it has stayed up, which is what refills
+    // the retry budget.
+    recover: () => {
+      act(() => {
+        jest.advanceTimersByTime(HEALTHY_MS);
+      });
+    },
     unmount: () => act(() => root.unmount()),
   };
 };
@@ -78,6 +95,7 @@ describe('ErrorBoundary', () => {
   beforeEach(() => {
     jest.useFakeTimers();
     shouldThrow = false;
+    shouldThrowInEffect = false;
     // React prints every caught error itself; the boundary adds its own labelled
     // line. Both are noise here, but the labelled one is asserted below.
     consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
@@ -148,8 +166,44 @@ describe('ErrorBoundary', () => {
       shouldThrow = false;
       view.settle();
       expect(view.text()).toBe('Gurbani');
+      // The budget is refilled by staying up, not by the retry committing, so
+      // the subtree has to be left alone for a while between faults.
+      view.recover();
     }
 
+    view.unmount();
+  });
+
+  test('settles on a fallback once an effect fault will not clear', () => {
+    const view = mount();
+
+    shouldThrowInEffect = true;
+    view.rerender();
+    // Well past the cap. An effect throws after its commit, so a boundary that
+    // treated that commit as a recovery would refill the budget every time and
+    // remount forever instead of ever reaching the fallback.
+    for (let i = 0; i < MAX_AUTO_RETRIES * 4; i += 1) {
+      view.settle();
+    }
+
+    expect(view.text()).toContain('Something went wrong');
+    expect(jest.getTimerCount()).toBe(0);
+
+    shouldThrowInEffect = false;
+    view.unmount();
+  });
+
+  test('recovers from an effect fault that has cleared', () => {
+    const view = mount();
+
+    shouldThrowInEffect = true;
+    view.rerender();
+    shouldThrowInEffect = false;
+    view.settle();
+
+    expect(view.text()).toBe('Gurbani');
+    view.recover();
+    expect(jest.getTimerCount()).toBe(0);
     view.unmount();
   });
 

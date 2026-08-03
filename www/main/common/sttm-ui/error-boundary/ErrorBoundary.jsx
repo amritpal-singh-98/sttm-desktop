@@ -5,6 +5,13 @@ const remote = require('@electron/remote');
 
 const MAX_AUTO_RETRIES = 3;
 const RETRY_DELAY_MS = 250;
+// How long a remounted subtree has to survive before its retry budget is
+// refilled. It only has to outlast the commit that follows a retry: an error
+// thrown from an effect arrives immediately after that commit, so anything
+// beyond one frame separates a real recovery from a subtree that is still
+// failing. The margin above that is for a child that does asynchronous work
+// before it throws.
+const HEALTHY_MS = 1000;
 // Roll the crash log over at this size, keeping one previous generation, so an
 // Akhand Paatth left running for days cannot fill the user's disk with a fault
 // that recurs. Post-mortems want the most recent entries, so the newest
@@ -36,6 +43,14 @@ class ErrorBoundary extends React.Component {
     super(props);
     this.state = { hasError: false, error: null, retryCount: 0 };
     this.retryTimer = null;
+    this.healthyTimer = null;
+  }
+
+  static clearTimer(handle) {
+    if (handle) {
+      clearTimeout(handle);
+    }
+    return null;
   }
 
   static getDerivedStateFromError(error) {
@@ -54,9 +69,13 @@ class ErrorBoundary extends React.Component {
     ErrorBoundary.persist(label, error, componentStack);
 
     // Remount the children before showing the fallback, but cap the attempts so
-    // a render that keeps failing cannot loop.
+    // a render that keeps failing cannot loop. A fault arriving now means the
+    // previous remount did not recover, so any pending budget refill is void.
+    this.healthyTimer = ErrorBoundary.clearTimer(this.healthyTimer);
+
     if (retryCount < MAX_AUTO_RETRIES) {
       this.retryTimer = setTimeout(() => {
+        this.retryTimer = null;
         this.setState((prev) => ({
           hasError: false,
           error: null,
@@ -68,21 +87,26 @@ class ErrorBoundary extends React.Component {
 
   componentDidUpdate(prevProps, prevState) {
     const { hasError, retryCount } = this.state;
-    // A retry that commits without throwing has succeeded, so reset the budget.
-    // Otherwise errors separated across the process lifetime would consume it.
-    // A retry that throws does not reach this commit because React unwinds back
-    // into `hasError`, so repeated failures still stop after MAX_AUTO_RETRIES.
+    // A retry has committed without throwing, but that is not yet a recovery:
+    // React runs effects after the commit, so an effect that throws every time
+    // would arrive just after this point. Refilling the budget here would hand
+    // such a subtree an unlimited supply of retries and it would remount several
+    // times a second for as long as the fault persisted. Waiting instead until
+    // the subtree has stayed up for `HEALTHY_MS` keeps the cap meaningful for
+    // effects while still forgiving faults that are genuinely far apart, which
+    // matters for a session left running for a whole programme.
     if (prevState.hasError && !hasError && retryCount > 0) {
-      this.retryTimer = null;
-      // eslint-disable-next-line react/no-did-update-set-state
-      this.setState({ retryCount: 0 });
+      this.healthyTimer = ErrorBoundary.clearTimer(this.healthyTimer);
+      this.healthyTimer = setTimeout(() => {
+        this.healthyTimer = null;
+        this.setState({ retryCount: 0 });
+      }, HEALTHY_MS);
     }
   }
 
   componentWillUnmount() {
-    if (this.retryTimer) {
-      clearTimeout(this.retryTimer);
-    }
+    this.retryTimer = ErrorBoundary.clearTimer(this.retryTimer);
+    this.healthyTimer = ErrorBoundary.clearTimer(this.healthyTimer);
   }
 
   static persist(label, error, componentStack) {
