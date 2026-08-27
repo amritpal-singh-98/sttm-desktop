@@ -248,37 +248,52 @@ const BaniController = ({ onScreenClose, className }) => {
     if (!inbox.length) {
       return;
     }
-    inbox.forEach((message) =>
-      handleSocketData({
-        socketData: message,
-        adminPin,
-        navigator: {
-          activeShabadId,
-          activeVerseId,
-          ceremonyId,
-          sundarGutkaBaniId,
-          isSundarGutkaBani,
-          isCeremonyBani,
-          isMiscSlide,
-          miscSlideText,
-          isMiscSlideGurmukhi,
-        },
-        actions: {
-          setIsCeremonyBani,
-          setIsSundarGutkaBani,
-          setSundarGutkaBaniId,
-          setCeremonyId,
-          setIsMiscSlide,
-          setMiscSlideText,
-          setIsMiscSlideGurmukhi,
-          setSavedCrossPlatformId,
-        },
-        settings: { fontSizes, baniLength },
-        changeActiveShabad,
-        updatePane,
-      }),
-    );
+    // Cleared first: a handler that throws would otherwise leave the queue as
+    // it was, and the same message would be tried again beside the next one.
     setInbox([]);
+    inbox.forEach((message) => {
+      try {
+        handleSocketData({
+          socketData: message,
+          adminPin,
+          navigator: {
+            activeShabadId,
+            activeVerseId,
+            ceremonyId,
+            sundarGutkaBaniId,
+            isSundarGutkaBani,
+            isCeremonyBani,
+            isMiscSlide,
+            miscSlideText,
+            isMiscSlideGurmukhi,
+          },
+          actions: {
+            setIsCeremonyBani,
+            setIsSundarGutkaBani,
+            setSundarGutkaBaniId,
+            setCeremonyId,
+            setIsMiscSlide,
+            setMiscSlideText,
+            setIsMiscSlideGurmukhi,
+            setSavedCrossPlatformId,
+          },
+          settings: { fontSizes, baniLength },
+          changeActiveShabad,
+          updatePane,
+        });
+      } catch (error) {
+        // One unusable message must not take the rest of them, or the
+        // operator's screen, down with it: an error out of an effect unmounts
+        // the tree. Anything reaching here came off the relay, so it is not
+        // necessarily well formed.
+        analytics.trackEvent({
+          category: 'controller',
+          action: 'error',
+          label: 'unhandled message',
+          value: message && message.type,
+        });
+      }
+    });
   }, [inbox]);
 
   const baniControllerItems = getBaniControllerItems({
