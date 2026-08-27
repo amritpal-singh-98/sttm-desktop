@@ -1,20 +1,26 @@
 /**
- * Which line the pane should highlight, when the operator did not click it.
- */
-
-/**
- * Follow the verse that is now active.
+ * Follow a verse the pane is not already showing.
  *
  * The index is read off the verses on screen rather than taken from a line
- * number the phone sends, which its search results omit. Returns null when the
- * highlight is already right, so a caller does not re-render for nothing.
+ * number the phone sends, which its search results omit. Gurbani repeats
+ * verses, so that search finds the first line carrying one; what settles it is
+ * whether the highlighted line carries the verse, not whether the searched one
+ * does, or reading past a repeat snaps back to the earlier line.
+ *
+ * The highlight is checked against the list as well as the verse, so an entry
+ * left over from other content, or the -1 written when a verse is not on screen
+ * yet, cannot pass for a line that is showing.
  */
 export const followActiveVerse = (verses, activeVerse, activeVerseId) => {
-  const index = verses.findIndex((verse) => verse.verseId === activeVerseId);
-  if (index < 0 || (activeVerse && activeVerse[index] === activeVerseId)) {
+  const showing = Object.keys(activeVerse || {}).some(
+    (line) =>
+      activeVerse[line] === activeVerseId && verses[line] && verses[line].verseId === activeVerseId,
+  );
+  if (showing) {
     return null;
   }
-  return { [index]: activeVerseId };
+  const index = verses.findIndex((verse) => verse.verseId === activeVerseId);
+  return index < 0 ? null : { [index]: activeVerseId };
 };
 
 /**

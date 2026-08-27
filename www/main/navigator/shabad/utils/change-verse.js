@@ -105,11 +105,13 @@ const MESSAGE_TYPE = {
  * pass, so on a switch between a Shabad, a Bani and a ceremony they still
  * describe the old content while the pane already holds the new id. The two
  * together name something that exists but is not what anyone is looking at.
+ *
+ * The line comes from the caller's position in the list, not a search by verse
+ * id: Gurbani repeats verses, so a search finds the first line carrying one.
  */
 export const sendToBaniController = (
-  crossPlatformId,
   verses,
-  newTraversedVerse,
+  { verseId, verseIndex },
   baniLength,
   { baniType, paneAttributes },
 ) => {
@@ -127,20 +129,20 @@ export const sendToBaniController = (
     broadcast.showVerse({
       type,
       id,
-      verseId: newTraversedVerse,
+      verseId,
       homeVerseId: homeVerse && homeVerse.verseId,
     });
     return;
   }
 
   // A Bani or ceremony line is named across platforms by its cross-platform id.
-  const verse = crossPlatformId
-    ? null
-    : (verses || []).find((item) => item.verseId === newTraversedVerse);
+  // An index means nothing outside the list it was read from, so a mismatch
+  // leaves the line out rather than naming whichever line sits there.
+  const verse = (verses || [])[verseIndex];
   broadcast.showVerse({
     type,
     id,
-    verseId: crossPlatformId || (verse && verse.crossPlatformId),
+    verseId: verse && verse.verseId === verseId ? verse.crossPlatformId : undefined,
     baniLength,
   });
 };

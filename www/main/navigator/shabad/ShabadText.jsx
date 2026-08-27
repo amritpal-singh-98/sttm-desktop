@@ -79,12 +79,7 @@ export const ShabadText = ({
 
   // `filteredItems` is state, so it is still the previous content during the
   // pass that loads new verses. Callers that already hold the new list pass it.
-  const updateTraversedVerse = (
-    newTraversedVerse,
-    verseIndex,
-    crossPlatformId = null,
-    verses = filteredItems,
-  ) => {
+  const updateTraversedVerse = (newTraversedVerse, verseIndex, verses = filteredItems) => {
     if (isMiscSlide) {
       setIsMiscSlide(false);
     }
@@ -118,7 +113,7 @@ export const ShabadText = ({
       setPaneAttributes,
       paneAttributes,
     });
-    sendToBaniController(crossPlatformId, verses, newTraversedVerse, baniLength, {
+    sendToBaniController(verses, { verseId: newTraversedVerse, verseIndex }, baniLength, {
       baniType,
       paneAttributes,
     });
@@ -144,9 +139,9 @@ export const ShabadText = ({
       if (filtered.length > 0) {
         const resumeVerseIndex = filtered.findIndex((v) => v.verseId === resumeVerseId);
         if (resumeVerseIndex >= 0) {
-          updateTraversedVerse(resumeVerseId, resumeVerseIndex, null, filtered);
+          updateTraversedVerse(resumeVerseId, resumeVerseIndex, filtered);
         } else {
-          updateTraversedVerse(filtered[0].verseId, 0, null, filtered);
+          updateTraversedVerse(filtered[0].verseId, 0, filtered);
         }
       }
     }
@@ -164,12 +159,12 @@ export const ShabadText = ({
 
   useEffect(() => {
     if (filteredItems.length) {
-      setTimeout(() => {
-        scrollToVerse(initialVerseId, filteredItems, virtuosoRef);
-      }, 100);
       const initialVerseIndex = filteredItems.findIndex(
         (verse) => verse.verseId === initialVerseId,
       );
+      setTimeout(() => {
+        scrollToVerse(initialVerseId, filteredItems, virtuosoRef, initialVerseIndex);
+      }, 100);
       const activeVerseIndex = filteredItems.findIndex((verse) => verse.verseId === activeVerseId);
       if (initialVerseIndex >= 0) {
         updateHomeVerse(initialVerseIndex);
@@ -215,8 +210,9 @@ export const ShabadText = ({
     ) {
       const nextActiveVerse = followActiveVerse(filteredItems, activeVerse, activeVerseId);
       if (nextActiveVerse) {
+        const [line] = Object.keys(nextActiveVerse);
         setActiveVerse(nextActiveVerse);
-        scrollToVerse(activeVerseId, filteredItems, virtuosoRef);
+        scrollToVerse(activeVerseId, filteredItems, virtuosoRef, Number(line));
       }
     }
   }, [rawVerses, activeShabadId, activeVerseId, sundarGutkaBaniId, ceremonyId]);
@@ -259,7 +255,7 @@ export const ShabadText = ({
         const nextVerse = getVerse('next');
         if (nextVerse) {
           updateTraversedVerse(nextVerse.verseId, nextVerse.verseIndex);
-          scrollToVerse(nextVerse.verseId, filteredItems, virtuosoRef);
+          scrollToVerse(nextVerse.verseId, filteredItems, virtuosoRef, nextVerse.verseIndex);
         } else if (akhandpatt && !isSundarGutkaBani && !isCeremonyBani) {
           setShortcuts({
             ...shortcuts,
@@ -276,7 +272,7 @@ export const ShabadText = ({
         const prevVerse = getVerse('prev');
         if (prevVerse) {
           updateTraversedVerse(prevVerse.verseId, prevVerse.verseIndex);
-          scrollToVerse(prevVerse.verseId, filteredItems, virtuosoRef);
+          scrollToVerse(prevVerse.verseId, filteredItems, virtuosoRef, prevVerse.verseIndex);
         }
         setShortcuts({
           ...shortcuts,
@@ -295,7 +291,7 @@ export const ShabadText = ({
         });
         if (verse) {
           updateTraversedVerse(verse.verseId, verse.verseIndex);
-          scrollToVerse(verse.verseId, filteredItems, virtuosoRef);
+          scrollToVerse(verse.verseId, filteredItems, virtuosoRef, verse.verseIndex);
         }
         setShortcuts({
           ...shortcuts,
