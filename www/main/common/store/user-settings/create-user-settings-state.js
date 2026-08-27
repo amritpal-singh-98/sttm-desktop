@@ -1,5 +1,6 @@
 import { action } from 'easy-peasy';
 import { convertToCamelCase } from '../../utils';
+import { broadcast } from '../../sync';
 
 // can we change them to import?
 const fs = require('fs');
@@ -77,15 +78,7 @@ const createUserSettingsState = (settingsSchema, savedSettings, userConfigPath) 
         transliteration: parseInt(savedSettings['transliteration-font-size'], 10),
       };
 
-      if (window.socket !== undefined && window.socket !== null) {
-        window.socket.emit('data', {
-          host: 'sttm-desktop',
-          type: 'settings',
-          settings: {
-            fontSizes,
-          },
-        });
-      }
+      broadcast.showSettings(fontSizes);
 
       return state;
     });

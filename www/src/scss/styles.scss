@@ -655,6 +655,25 @@ button {
       font-size: 42px;
       font-weight: bold;
       padding: 10px 0;
+
+      .sync-new-code-btn {
+        font-size: 14px;
+        font-weight: normal;
+        margin-left: 15px;
+        padding: 4px 10px;
+        vertical-align: middle;
+
+        .fa-refresh {
+          margin-right: 6px;
+        }
+      }
+    }
+
+    .sync-link-status {
+      font-size: 14px;
+      opacity: 0.75;
+      padding-bottom: 10px;
+      text-align: center;
     }
 
     .sync-item {

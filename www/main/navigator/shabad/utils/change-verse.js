@@ -1,3 +1,5 @@
+import { broadcast, protocol } from '../../../common/sync';
+
 export const udpateHistory = (
   currentShabadId,
   newTraversedVerse,
@@ -103,42 +105,31 @@ export const sendToBaniController = (
     paneAttributes,
   },
 ) => {
-  if (window.socket !== undefined && window.socket !== null) {
-    let baniVerse;
-    if (!crossPlatformId) {
-      baniVerse = activeShabad.find((obj) => obj.verseId === newTraversedVerse);
-    }
-    if (isSundarGutkaBani && sundarGutkaBaniId) {
-      window.socket.emit('data', {
-        host: 'sttm-desktop',
-        type: 'bani',
-        id: paneAttributes.activeShabad,
-        shabadid: paneAttributes.activeShabad, // @deprecated
-        highlight: crossPlatformId || baniVerse.crossPlatformId,
-        baniLength,
-        // mangalPosition,
-        verseChange: false,
-      });
-    } else if (isCeremonyBani && ceremonyId) {
-      window.socket.emit('data', {
-        host: 'sttm-desktop',
-        type: 'ceremony',
-        id: paneAttributes.activeShabad,
-        shabadid: paneAttributes.activeShabad, // @deprecated
-        highlight: crossPlatformId || baniVerse.crossPlatformId,
-        verseChange: false,
-      });
-    } else if (activeShabadId) {
-      window.socket.emit('data', {
-        type: 'shabad',
-        host: 'sttm-desktop',
-        id: paneAttributes.activeShabad,
-        shabadid: paneAttributes.activeShabad, // @deprecated
-        highlight: newTraversedVerse,
-        homeId: paneAttributes.homeVerse,
-        verseChange: false,
-      });
-    }
+  const baniVerse = crossPlatformId
+    ? null
+    : (activeShabad || []).find((obj) => obj.verseId === newTraversedVerse);
+  const verseId = crossPlatformId || (baniVerse && baniVerse.crossPlatformId);
+
+  if (isSundarGutkaBani && sundarGutkaBaniId) {
+    broadcast.showVerse({
+      type: protocol.BANI,
+      id: paneAttributes.activeShabad,
+      verseId,
+      baniLength,
+    });
+  } else if (isCeremonyBani && ceremonyId) {
+    broadcast.showVerse({
+      type: protocol.CEREMONY,
+      id: paneAttributes.activeShabad,
+      verseId,
+    });
+  } else if (activeShabadId) {
+    broadcast.showVerse({
+      type: protocol.SHABAD,
+      id: paneAttributes.activeShabad,
+      verseId: newTraversedVerse,
+      homeVerseId: paneAttributes.homeVerse,
+    });
   }
 };
 

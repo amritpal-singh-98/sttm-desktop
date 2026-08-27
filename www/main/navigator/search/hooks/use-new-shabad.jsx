@@ -1,5 +1,6 @@
 import { useStoreActions, useStoreState } from 'easy-peasy';
 import updateMultipane from '../utils/update-multipane';
+import { broadcast, protocol } from '../../../common/sync';
 
 const remote = require('@electron/remote');
 
@@ -57,17 +58,12 @@ export const useNewShabad = () => {
     if (activeShabadId !== newSelectedShabad) {
       if (currentWorkspace !== i18n.t('WORKSPACES.MULTI_PANE')) {
         setActiveShabadId(newSelectedShabad);
-        if (window.socket !== undefined && window.socket !== null) {
-          window.socket.emit('data', {
-            type: 'shabad',
-            host: 'sttm-desktop',
-            id: newSelectedShabad,
-            shabadid: newSelectedShabad, // @deprecated
-            highlight: newSelectedVerse,
-            homeId: newSelectedVerse,
-            verseChange: false,
-          });
-        }
+        broadcast.showVerse({
+          type: protocol.SHABAD,
+          id: newSelectedShabad,
+          verseId: newSelectedVerse,
+          homeVerseId: newSelectedVerse,
+        });
       }
 
       // initialVerseId is the verse which is stored in history

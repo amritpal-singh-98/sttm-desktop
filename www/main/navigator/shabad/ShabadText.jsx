@@ -17,6 +17,7 @@ import {
   copyToClipboard,
   intelligentNextVerse,
   sendToBaniController,
+  followActiveVerse,
   FLOWER_VERSE_ID,
 } from './utils';
 
@@ -55,7 +56,7 @@ export const ShabadText = ({
     initialVerseId,
     activePaneId,
     shortcuts,
-    lineNumber,
+    savedCrossPlatformId,
   } = useStoreState((state) => state.navigator);
 
   const { baniLength, liveFeed, autoplayDelay, autoplayToggle, intelligentSpacebar, akhandpatt } =
@@ -72,7 +73,6 @@ export const ShabadText = ({
     setCeremonyId,
     setIsCeremonyBani,
     setIsSundarGutkaBani,
-    savedCrossPlatformId,
   } = useStoreActions((actions) => actions.navigator);
 
   const updateTraversedVerse = (newTraversedVerse, verseIndex, crossPlatformId = null) => {
@@ -202,8 +202,11 @@ export const ShabadText = ({
       (isSundarGutkaBani && sundarGutkaBaniId === paneAttributes.activeShabad) ||
       (!isSundarGutkaBani && !isCeremonyBani && activeShabadId === paneAttributes.activeShabad)
     ) {
-      if (lineNumber !== null && filteredItems[lineNumber - 1]?.verseId === activeVerseId) {
-        setActiveVerse({ [lineNumber - 1]: activeVerseId });
+      // Follow the active verse whoever moved it, including a phone on the Bani
+      // Controller.
+      const nextActiveVerse = followActiveVerse(filteredItems, activeVerse, activeVerseId);
+      if (nextActiveVerse) {
+        setActiveVerse(nextActiveVerse);
         scrollToVerse(activeVerseId, filteredItems, virtuosoRef);
       }
     }

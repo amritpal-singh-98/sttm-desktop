@@ -3,83 +3,126 @@ import axios from 'axios';
 import Noty from 'noty';
 
 import { API_ENDPOINT as SYNC_API_URL } from '../../../common/constants';
+import { connection } from '../../../common/sync';
 
 const remote = require('@electron/remote');
 
 const { store, i18n } = remote.require('./app');
 const analytics = remote.getGlobal('analytics');
 
-function onConnect(namespaceString) {
-  window.socket = window.io(`${SYNC_API_URL}/${namespaceString}`);
-}
+const warn = (message) =>
+  new Noty({
+    type: 'error',
+    text: message,
+    timeout: 3000,
+    modal: true,
+  }).show();
 
+/**
+ * Ask the sync API for a session code.
+ *
+ * @param {string} host This installation's user id
+ * @returns {Promise<string|null>} The code, or null if the API refused
+ */
 async function getNewCode(host) {
-  let newCode = null;
-
   try {
     const currentTimestamp = new Date().getTime();
 
     const response = await axios.request(
       `${SYNC_API_URL}/sync/begin/${host}?ts=${currentTimestamp}`,
     );
-    const { data: result } = response;
     const {
-      data: { namespaceString },
-    } = result;
+      data: {
+        data: { namespaceString },
+      },
+    } = response;
 
-    if (window.io !== undefined) {
-      window.namespaceString = namespaceString;
-      onConnect(namespaceString);
-    }
-
-    newCode = namespaceString;
+    return namespaceString;
   } catch (error) {
     analytics.trackEvent({
       category: 'sync',
       action: 'error',
       value: error,
     });
-    new Noty({
-      type: 'error',
-      text: i18n.t('TOOLBAR.SYNC_CONTROLLER.CODE_ERR'),
-      timeout: 3000,
-      modal: true,
-    }).show();
-    newCode = null;
+    warn(i18n.t('TOOLBAR.SYNC_CONTROLLER.CODE_ERR'));
+    return null;
   }
-  return newCode;
+}
+
+/**
+ * Whether the code from an earlier session is still live on the relay.
+ *
+ * @returns {Promise<string|null>} The code if it still works, else null
+ */
+async function existingCode() {
+  if (!window.namespaceString) {
+    return null;
+  }
+  try {
+    await axios.get(`${SYNC_API_URL}/sync/join/${window.namespaceString}`);
+    return window.namespaceString;
+  } catch (error) {
+    return null;
+  }
 }
 
 const shareSync = {
+  /**
+   * Start a session, and only report a code once the socket behind it is real.
+   *
+   * This used to return the code as soon as the API issued one, whether or not
+   * socket.io had finished loading. When it had not, the dialog showed a code
+   * and a QR for a session nothing was listening to: the phone would join, the
+   * desktop would never hear it, and nothing retried. That is the intermittent
+   * "the controller just does not work" that depends on how quick the network
+   * was on the morning.
+   *
+   * @returns {Promise<string|null>} The session code, or null if none is live
+   */
   async tryConnection() {
-    const host = store.get('userId');
-    let syncCode = null;
-
-    // if a succesful code already exists, use that or else get new code
-    try {
-      await axios.get(`${SYNC_API_URL}/sync/join/${window.namespaceString}`);
-      syncCode = window.namespaceString;
-    } catch (e) {
-      syncCode = await getNewCode(host);
+    const code = (await existingCode()) || (await getNewCode(store.get('userId')));
+    if (!code) {
+      return null;
     }
 
-    return syncCode;
+    const socket = await connection.openSocket(code);
+    if (!socket) {
+      warn(i18n.t('TOOLBAR.SYNC_CONTROLLER.SOCKET_ERR'));
+      analytics.trackEvent({
+        category: 'sync',
+        action: 'error',
+        label: 'socket library unavailable',
+      });
+      return null;
+    }
+
+    return code;
   },
+
   addEvent(event, data) {
     if (window.socket) {
       window.socket.emit(event, data);
     }
   },
+
   addListener(event, cb) {
     if (window.socket) {
       window.socket.on(event, cb);
     }
   },
+
+  /**
+   * End a session on the relay and drop the socket.
+   *
+   * @param {string} namespaceString The session to end
+   */
   async onEnd(namespaceString) {
-    await axios.request(`${SYNC_API_URL}/sync/end/${namespaceString}`);
-    window.socket.disconnect();
-    window.socket = null;
-    window.namespaceString = null;
+    try {
+      await axios.request(`${SYNC_API_URL}/sync/end/${namespaceString}`);
+    } catch (error) {
+      // The session is being abandoned either way; the relay expires it.
+    }
+    connection.closeSocket();
   },
 };
 

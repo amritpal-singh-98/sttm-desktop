@@ -467,7 +467,11 @@
       "SYNC_DESC": {
         "1": "Allow the Sangat to visit ",
         "2": " to enter a code and view the Shabad being presented in real-time."
-      }
+      },
+      "SOCKET_ERR": "Sorry, could not reach the sync service. Please check your connection and try again.",
+      "NEW_CODE": "New code",
+      "NEW_CODE_TITLE": "Issue a new code and PIN. Any device using the old ones is disconnected.",
+      "RECONNECTING": "Reconnecting..."
     },
     "QR_CODE": {
       "DESC": "Scan this code with your phone to quickly connect",

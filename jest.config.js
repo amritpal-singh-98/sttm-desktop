@@ -1,12 +1,11 @@
 /**
- * Unit tests for Akhand Paatth infinite scroll.
+ * Unit tests.
  *
- * Most suites cover the framework-free modules (the window model, the shabad
- * feed, scroll geometry, and the settings that drive layout), which carry the
- * invariants the feature depends on and are the parts a future change is most
- * likely to break silently. A few render real components, because some decisions
- * only exist as behaviour and asserting on the source text instead has already
- * let regressions through.
+ * Most suites cover framework-free modules, which carry the invariants a
+ * feature depends on and are the parts a future change is most likely to break
+ * silently. A few render real components, because some decisions only exist as
+ * behaviour and asserting on the source text instead has already let
+ * regressions through.
  *
  * Suites needing a DOM opt in per file with a `@jest-environment jsdom` docblock,
  * so the majority keep the faster and stricter node environment.

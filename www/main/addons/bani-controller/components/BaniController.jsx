@@ -18,6 +18,7 @@ import ConnectionSwitch from './ConnectionSwitch';
 import ZoomController from './ZoomController';
 import useSocketListeners from '../hooks/use-socket-listeners';
 import updateMultipane from '../../../navigator/search/utils/update-multipane';
+import { broadcast, connection, protocol } from '../../../common/sync';
 
 const remote = require('@electron/remote');
 
@@ -25,6 +26,8 @@ const analytics = remote.getGlobal('analytics');
 const { tryConnection, onEnd } = shareSync;
 
 const { i18n } = remote.require('./app');
+
+const newAdminPin = () => Math.floor(1000 + Math.random() * 8999);
 
 const BaniController = ({ onScreenClose, className }) => {
   const title = 'Mobile device sync';
@@ -38,6 +41,7 @@ const BaniController = ({ onScreenClose, className }) => {
   const [isFetchingCode, setFetchingCode] = useState(false);
   const [isAdminPinVisible, setAdminPinVisibility] = useState(true);
   const [socketData, setSocketData] = useState(null);
+  const [isLinkUp, setLinkUp] = useState(false);
 
   // Store State
   const { isListeners, overlayScreen } = useStoreState((state) => state.app);
@@ -49,7 +53,6 @@ const BaniController = ({ onScreenClose, className }) => {
   );
 
   const {
-    activeShabad,
     activeShabadId,
     activeVerseId,
     homeVerse,
@@ -61,7 +64,6 @@ const BaniController = ({ onScreenClose, className }) => {
     miscSlideText,
     isMiscSlideGurmukhi,
     savedCrossPlatformId,
-    lineNumber,
   } = useStoreState((state) => state.navigator);
 
   const {
@@ -73,7 +75,6 @@ const BaniController = ({ onScreenClose, className }) => {
     setMiscSlideText,
     setIsMiscSlideGurmukhi,
     setSavedCrossPlatformId,
-    setLineNumber,
   } = useStoreActions((state) => state.navigator);
 
   const {
@@ -82,7 +83,6 @@ const BaniController = ({ onScreenClose, className }) => {
     content2FontSize,
     content3FontSize,
     baniLength,
-    // mangalPosition,
   } = useStoreState((state) => state.userSettings);
 
   const fontSizes = {
@@ -105,16 +105,14 @@ const BaniController = ({ onScreenClose, className }) => {
   const remoteSyncInit = async () => {
     setFetchingCode(true);
 
-    // 1. check onlineValue
     const onlineValue = await isOnline();
     if (onlineValue) {
       const newCode = await tryConnection();
 
       if (newCode) {
-        const newAdminPin = Math.floor(1000 + Math.random() * 8999);
-
+        setCodeLabel('');
         setCode(newCode);
-        setAdminPin(newAdminPin);
+        setAdminPin(newAdminPin());
 
         generateQrCode(canvasRef.current, newCode);
 
@@ -139,15 +137,21 @@ const BaniController = ({ onScreenClose, className }) => {
     setFetchingCode(false);
   };
 
+  const endSession = () => {
+    // TODO: Needs to remove this DOM interaction
+    document.body.classList.remove('controller-on');
+    setListeners(false);
+    setConnection(false);
+    setLinkUp(false);
+    broadcast.reset();
+    onEnd(code);
+    setCode(null);
+    setAdminPin(null);
+  };
+
   const syncToggle = async (forceConnect = false) => {
     if (isConnected && !forceConnect) {
-      // TODO: Needs to remove this DOM interaction
-      document.body.classList.remove('controller-on');
-      setListeners(false);
-      setConnection(false);
-      onEnd(code);
-      setCode(null);
-      setAdminPin(null);
+      endSession();
       analytics.trackEvent({
         category: 'sync',
         action: 'syncStopped',
@@ -155,6 +159,24 @@ const BaniController = ({ onScreenClose, className }) => {
     } else {
       await remoteSyncInit();
     }
+  };
+
+  /**
+   * Issue a new code and PIN, cutting off anything using the old ones.
+   *
+   * The relay has no way for the desktop to hang up on one device, so the
+   * session itself is replaced. Connected phones are told first: a refused
+   * control response is the one message that returns them to the PIN prompt,
+   * and without it they would sit on a dead session looking connected.
+   */
+  const regenerateCode = async () => {
+    broadcast.answerControlRequest({ granted: false });
+    endSession();
+    await remoteSyncInit();
+    analytics.trackEvent({
+      category: 'sync',
+      action: 'codeRegenerated',
+    });
   };
 
   const toggleLockScreen = () => {
@@ -173,61 +195,76 @@ const BaniController = ({ onScreenClose, className }) => {
   }, []);
 
   useEffect(() => {
-    if (isListeners && adminPin) {
-      if (window.socket !== undefined) {
-        window.socket.on('data', (data) => {
-          setSocketData(data);
-        });
-      }
+    if (!isListeners || !adminPin || !window.socket) {
+      return undefined;
     }
-  }, [isListeners, adminPin]);
+    const socket = window.socket;
+    const receive = (data) => setSocketData(data);
+    socket.on(protocol.SYNC_EVENT, receive);
+
+    // socket.io reconnects on its own, so a drop is not the end of a session.
+    // What matters is that the phone missed everything sent while it was down,
+    // so the current line goes out again on the way back.
+    const unwatch = connection.watchSocket(socket, {
+      onUp: () => setLinkUp(true),
+      onDown: () => setLinkUp(false),
+      onReconnect: () => broadcast.reopen(),
+    });
+
+    setLinkUp(!!socket.connected);
+
+    return () => {
+      socket.off(protocol.SYNC_EVENT, receive);
+      unwatch();
+    };
+  }, [isListeners, adminPin, code]);
 
   useEffect(() => {
-    ipcRenderer.on('bani-controller-data', (event, data) => {
+    const receive = (event, data) => {
       setSocketData({
         host: 'local-ipc',
         type: data.type,
         ...data,
       });
-    });
+    };
+    ipcRenderer.on('bani-controller-data', receive);
 
     return () => {
-      ipcRenderer.removeAllListeners('bani-controller-data');
+      ipcRenderer.removeListener('bani-controller-data', receive);
     };
   }, []);
 
   useEffect(() => {
-    useSocketListeners(
+    useSocketListeners({
       socketData,
-      changeActiveShabad,
       adminPin,
-      activeShabad,
-      activeShabadId,
-      activeVerseId,
-      homeVerse,
-      ceremonyId,
-      sundarGutkaBaniId,
-      fontSizes,
-      baniLength,
-      // mangalPosition,
-      isSundarGutkaBani,
-      isCeremonyBani,
-      savedCrossPlatformId,
-      setIsCeremonyBani,
-      setIsSundarGutkaBani,
-      setSundarGutkaBaniId,
-      setCeremonyId,
-      isMiscSlide,
-      miscSlideText,
-      isMiscSlideGurmukhi,
-      setIsMiscSlide,
-      setMiscSlideText,
-      setIsMiscSlideGurmukhi,
-      setSavedCrossPlatformId,
-      lineNumber,
-      setLineNumber,
+      navigator: {
+        activeShabadId,
+        activeVerseId,
+        homeVerse,
+        ceremonyId,
+        sundarGutkaBaniId,
+        isSundarGutkaBani,
+        isCeremonyBani,
+        isMiscSlide,
+        miscSlideText,
+        isMiscSlideGurmukhi,
+        savedCrossPlatformId,
+      },
+      actions: {
+        setIsCeremonyBani,
+        setIsSundarGutkaBani,
+        setSundarGutkaBaniId,
+        setCeremonyId,
+        setIsMiscSlide,
+        setMiscSlideText,
+        setIsMiscSlideGurmukhi,
+        setSavedCrossPlatformId,
+      },
+      settings: { fontSizes, baniLength },
+      changeActiveShabad,
       updatePane,
-    );
+    });
   }, [socketData]);
 
   const baniControllerItems = getBaniControllerItems({
@@ -237,6 +274,8 @@ const BaniController = ({ onScreenClose, className }) => {
     setAdminPinVisibility,
     toggleLockScreen,
   });
+
+  const isReconnecting = isConnected && !isLinkUp;
 
   return (
     <Overlay onScreenClose={onScreenClose} className={className}>
@@ -256,7 +295,25 @@ const BaniController = ({ onScreenClose, className }) => {
                     {codeLabel || i18n.t('TOOLBAR.SYNC_CONTROLLER.UNIQUE_CODE_LABEL')}
                   </div>
 
-                  <div className="sync-code-num"> {code || '...'} </div>
+                  <div className="sync-code-num">
+                    {code || '...'}
+                    {code && (
+                      <button
+                        className="button sync-new-code-btn"
+                        title={i18n.t('TOOLBAR.SYNC_CONTROLLER.NEW_CODE_TITLE')}
+                        onClick={regenerateCode}
+                      >
+                        <i className="fa fa-refresh" />
+                        {i18n.t('TOOLBAR.SYNC_CONTROLLER.NEW_CODE')}
+                      </button>
+                    )}
+                  </div>
+
+                  {isReconnecting && (
+                    <div className="sync-link-status">
+                      {i18n.t('TOOLBAR.SYNC_CONTROLLER.RECONNECTING')}
+                    </div>
+                  )}
 
                   {baniControllerItems.map((item) => (
                     <BaniControllerItem key={item.title} {...item} />
