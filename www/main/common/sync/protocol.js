@@ -17,6 +17,15 @@
 export const DESKTOP_HOST = 'sttm-desktop';
 export const WEB_HOST = 'sttm-web';
 
+/**
+ * Messages the desktop raises for itself, over IPC rather than the relay.
+ *
+ * `app.js` forwards its local HTTP endpoint and its own IPC channel onto the
+ * same handler the phone's messages reach. They carry no PIN, because they did
+ * not come over the relay and nothing about them is remote.
+ */
+export const LOCAL_HOST = 'local-ipc';
+
 /** Every message, both directions, travels on this one socket.io event. */
 export const SYNC_EVENT = 'data';
 
@@ -173,3 +182,14 @@ export const controlResponse = ({ granted, fontSizes }) => ({
  * @returns {boolean} True when another device sent it
  */
 export const isRemote = (payload) => !!payload && payload.host !== DESKTOP_HOST;
+
+/**
+ * Whether a message came from this machine rather than over the relay.
+ *
+ * These carry no PIN and must not be held to one: answering them with a refusal
+ * would tell every phone on the namespace that its own PIN had failed.
+ *
+ * @param {Object} payload A received message
+ * @returns {boolean} True when the desktop raised it locally
+ */
+export const isLocal = (payload) => !!payload && payload.host === LOCAL_HOST;

@@ -16,7 +16,7 @@ import QrCode from './QrCode';
 
 import ConnectionSwitch from './ConnectionSwitch';
 import ZoomController from './ZoomController';
-import useSocketListeners from '../hooks/use-socket-listeners';
+import handleSocketData from '../handle-socket-data';
 import updateMultipane from '../../../navigator/search/utils/update-multipane';
 import { broadcast, connection, protocol } from '../../../common/sync';
 
@@ -42,6 +42,7 @@ const BaniController = ({ onScreenClose, className }) => {
   const [isAdminPinVisible, setAdminPinVisibility] = useState(true);
   const [socketData, setSocketData] = useState(null);
   const [isLinkUp, setLinkUp] = useState(false);
+  const [hasLinked, setHasLinked] = useState(false);
 
   // Store State
   const { isListeners, overlayScreen } = useStoreState((state) => state.app);
@@ -112,7 +113,12 @@ const BaniController = ({ onScreenClose, className }) => {
       if (newCode) {
         setCodeLabel('');
         setCode(newCode);
-        setAdminPin(newAdminPin());
+        // Only when the code is new. Reusing a live session and minting a PIN
+        // for it would silently invalidate the PIN a connected phone is using,
+        // and nobody is watching the desktop to see the new one.
+        if (newCode !== code) {
+          setAdminPin(newAdminPin());
+        }
 
         generateQrCode(canvasRef.current, newCode);
 
@@ -143,6 +149,7 @@ const BaniController = ({ onScreenClose, className }) => {
     setListeners(false);
     setConnection(false);
     setLinkUp(false);
+    setHasLinked(false);
     broadcast.reset();
     onEnd(code);
     setCode(null);
@@ -206,19 +213,24 @@ const BaniController = ({ onScreenClose, className }) => {
     // What matters is that the phone missed everything sent while it was down,
     // so the current line goes out again on the way back.
     const unwatch = connection.watchSocket(socket, {
-      onUp: () => setLinkUp(true),
+      onUp: () => {
+        setLinkUp(true);
+        setHasLinked(true);
+      },
       onDown: () => setLinkUp(false),
       onReconnect: () => broadcast.reopen(),
     });
 
     setLinkUp(!!socket.connected);
+    if (socket.connected) {
+      setHasLinked(true);
+    }
 
     return () => {
       socket.off(protocol.SYNC_EVENT, receive);
       unwatch();
     };
   }, [isListeners, adminPin, code]);
-
   useEffect(() => {
     const receive = (event, data) => {
       setSocketData({
@@ -235,7 +247,7 @@ const BaniController = ({ onScreenClose, className }) => {
   }, []);
 
   useEffect(() => {
-    useSocketListeners({
+    handleSocketData({
       socketData,
       adminPin,
       navigator: {
@@ -275,7 +287,9 @@ const BaniController = ({ onScreenClose, className }) => {
     toggleLockScreen,
   });
 
-  const isReconnecting = isConnected && !isLinkUp;
+  // Only once the link has been up at least once. A brand new session is not
+  // reconnecting, and saying so under a freshly issued code reads as a fault.
+  const isReconnecting = isConnected && hasLinked && !isLinkUp;
 
   return (
     <Overlay onScreenClose={onScreenClose} className={className}>

@@ -136,3 +136,69 @@ describe('a Shabad that is not open yet', () => {
     expect(sent).toHaveLength(0);
   });
 });
+
+describe('changing which verses a Bani includes', () => {
+  const bani = (verseId, baniLength) => ({
+    type: protocol.BANI,
+    id: 7,
+    verseId,
+    baniLength,
+  });
+
+  it('opens it again, because the phone has to fetch the other list', () => {
+    broadcast.showVerse(bani(11, 'medium'));
+    sent = [];
+
+    broadcast.showVerse(bani(12, 'extralong'));
+
+    expect(sent[0].payload.verseChange).toBe(false);
+    expect(sent[0].payload.baniLength).toBe('extralong');
+  });
+
+  it('still moves within the same list', () => {
+    broadcast.showVerse(bani(11, 'medium'));
+    sent = [];
+
+    broadcast.showVerse(bani(12, 'medium'));
+
+    expect(sent[0].payload.verseChange).toBe(true);
+  });
+});
+
+describe('a move with no line to highlight', () => {
+  it('is not sent, because it would clear the phone highlight', () => {
+    broadcast.showVerse(shabad(11));
+    sent = [];
+
+    expect(broadcast.showVerse({ ...shabad(11), verseId: undefined })).toBe(false);
+    expect(sent).toHaveLength(0);
+  });
+
+  it('does not stop an open, where the phone starts at the first line', () => {
+    expect(
+      broadcast.showVerse({ type: protocol.BANI, id: 7, verseId: undefined, baniLength: 'long' }),
+    ).toBe(true);
+    expect(sent[0].payload.verseChange).toBe(false);
+  });
+});
+
+describe('bringing a newly connected phone up to date', () => {
+  it('prefers what was last sent over the caller description of it', () => {
+    // Only the broadcast record carries a Bani line cross-platform id; the
+    // navigator does not keep one.
+    broadcast.showVerse({ type: protocol.BANI, id: 7, verseId: 4242, baniLength: 'long' });
+    sent = [];
+
+    broadcast.reopen({ type: protocol.SHABAD, id: 100, verseId: 11 });
+
+    expect(sent[0].payload.type).toBe(protocol.BANI);
+    expect(sent[0].payload.highlight).toBe(4242);
+  });
+
+  it('falls back to the caller when nothing has been sent yet', () => {
+    broadcast.reopen({ type: protocol.SHABAD, id: 100, verseId: 11 });
+
+    expect(sent[0].payload.type).toBe(protocol.SHABAD);
+    expect(sent[0].payload.id).toBe(100);
+  });
+});

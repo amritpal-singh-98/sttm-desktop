@@ -50,7 +50,20 @@ const openMessage = ({ type, id, verseId, homeVerseId, baniLength }) => {
   return protocol.openShabad({ shabadId: id, verseId, homeVerseId });
 };
 
-const isOpen = (type, id) => !!lastShowing && lastShowing.type === type && lastShowing.id === id;
+/**
+ * Whether the phone already has this open, and has the right version of it.
+ *
+ * `baniLength` is part of identity, not decoration: it decides which verses the
+ * phone fetches. Changing it while a Bani is open leaves the phone holding a
+ * list that may not contain the line the projector is on, and a move carries
+ * only the highlight, so nothing would correct it. Treat it as a different
+ * thing and open it again.
+ */
+const isOpen = (type, id, baniLength) =>
+  !!lastShowing &&
+  lastShowing.type === type &&
+  lastShowing.id === id &&
+  (type !== protocol.BANI || lastShowing.baniLength === baniLength);
 
 /**
  * Tell the phone which line is showing.
@@ -58,9 +71,9 @@ const isOpen = (type, id) => !!lastShowing && lastShowing.type === type && lastS
  * Whether that opens something or moves within it is worked out here, from
  * whether the phone already has this Shabad, Bani or ceremony.
  *
- * `lastShowing` is recorded only once a message is actually away, so a line
- * selected while the socket was down is re-opened rather than sent as a move
- * into something the phone never received.
+ * `lastShowing` is recorded only once a message is actually handed to the
+ * socket, so a line selected while the socket was down is re-opened rather
+ * than sent as a move into something the phone never received.
  *
  * @param {Object} showing What the desktop is displaying
  * @param {string} showing.type One of `SHABAD`, `BANI` or `CEREMONY`
@@ -71,13 +84,18 @@ const isOpen = (type, id) => !!lastShowing && lastShowing.type === type && lastS
  * @returns {boolean} Whether the message was sent
  */
 export const showVerse = (showing) => {
-  const { type, id } = showing;
+  const { type, id, verseId, baniLength } = showing;
   if (!id) {
     return false;
   }
-  const payload = isOpen(type, id)
-    ? protocol.moveToVerse({ type, id, verseId: showing.verseId })
-    : openMessage(showing);
+  const moving = isOpen(type, id, baniLength);
+  // A move is nothing but a highlight, so one without a line to highlight would
+  // tell the phone to clear its own. An open without one is meaningful: the
+  // phone starts at the first line, which is where a Bani opens anyway.
+  if (moving && !verseId) {
+    return false;
+  }
+  const payload = moving ? protocol.moveToVerse({ type, id, verseId }) : openMessage(showing);
   const sent = emit(payload);
   if (sent) {
     lastShowing = showing;
@@ -88,20 +106,24 @@ export const showVerse = (showing) => {
 /**
  * Open what is showing again from scratch, whatever the phone had before.
  *
- * Sent when a phone is granted control, and after a reconnect. With no
- * argument it replays the last line broadcast, which is what a reconnect
- * wants: the phone may have missed everything sent while the link was down.
+ * Sent when a phone is granted control, and after a reconnect.
+ *
+ * What was last broadcast is preferred over the caller's description of what is
+ * showing, because it is the only record that carries a Bani or ceremony line's
+ * cross-platform id: the desktop resolves that when it sends a verse, and does
+ * not keep it anywhere else. The fallback covers a session where nothing has
+ * been sent yet, so there is nothing better to say.
  *
  * An open costs the phone a refetch and a re-render, so it is not what an
- * ordinary verse move should send. After a reconnect it is the right price:
- * the desktop cannot know what the phone still has, or whether it is even the
- * same device, and an open is correct from any starting point.
+ * ordinary verse move should send. Here it is the right price: the desktop
+ * cannot know what the phone still has, or whether it is even the same device,
+ * and an open is correct from any starting point.
  *
- * @param {Object} [showing] As for `showVerse`; defaults to the last sent
+ * @param {Object} [fallback] As for `showVerse`; used only if nothing was sent
  * @returns {boolean} Whether the message was sent
  */
-export const reopen = (showing) => {
-  const replay = showing || lastShowing;
+export const reopen = (fallback) => {
+  const replay = lastShowing || fallback;
   if (!replay) {
     return false;
   }

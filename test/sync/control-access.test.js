@@ -16,8 +16,8 @@ jest.mock('../../www/main/quick-tools-utils', () => ({ changeFontSize: jest.fn()
 
 const broadcast = require('../../www/main/common/sync/broadcast');
 const protocol = require('../../www/main/common/sync/protocol');
-const useSocketListeners =
-  require('../../www/main/addons/bani-controller/hooks/use-socket-listeners').default;
+const handleSocketData =
+  require('../../www/main/addons/bani-controller/handle-socket-data').default;
 
 const PIN = 4821;
 
@@ -25,7 +25,7 @@ let sent;
 let changeActiveShabad;
 
 const listen = (socketData) => {
-  useSocketListeners({
+  handleSocketData({
     socketData,
     adminPin: PIN,
     navigator: {
@@ -130,5 +130,64 @@ describe('a message of a type this desktop does not know', () => {
 
   it('is dropped rather than throwing when there is no message at all', () => {
     expect(() => listen(null)).not.toThrow();
+  });
+});
+
+describe('a message the desktop raised for itself over IPC', () => {
+  // `app.js` forwards its local HTTP endpoint and its own IPC channel onto this
+  // handler. Neither carries a PIN.
+  const local = { host: 'local-ipc', type: protocol.SHABAD, shabadId: 7, verseId: 8 };
+
+  it('is acted on, because it did not come over the relay', () => {
+    listen(local);
+    expect(changeActiveShabad).toHaveBeenCalledWith(7, 8);
+  });
+
+  it('does not answer with a refusal that would bounce every phone', () => {
+    // A refusal reaches the whole namespace, and the web reads any `success:
+    // false` as its own rejection, so a connected phone would be returned to
+    // its PIN prompt by a message it never sent.
+    listen(local);
+    expect(replies()).toHaveLength(0);
+  });
+});
+
+describe('a phone connecting while a Bani that has since closed is remembered', () => {
+  it('is told about the Shabad on screen, not the stale Bani id', () => {
+    // Neither id is cleared when its mode ends, so only the flags say which of
+    // the three is really open.
+    handleSocketData({
+      socketData: { host: 'sttm-web', type: protocol.REQUEST_CONTROL, pin: PIN },
+      adminPin: PIN,
+      navigator: {
+        activeShabadId: 100,
+        activeVerseId: 11,
+        ceremonyId: null,
+        sundarGutkaBaniId: 7,
+        isSundarGutkaBani: false,
+        isCeremonyBani: false,
+        isMiscSlide: false,
+        miscSlideText: '',
+        isMiscSlideGurmukhi: false,
+        savedCrossPlatformId: null,
+      },
+      actions: {
+        setIsCeremonyBani: jest.fn(),
+        setIsSundarGutkaBani: jest.fn(),
+        setSundarGutkaBaniId: jest.fn(),
+        setCeremonyId: jest.fn(),
+        setIsMiscSlide: jest.fn(),
+        setMiscSlideText: jest.fn(),
+        setIsMiscSlideGurmukhi: jest.fn(),
+        setSavedCrossPlatformId: jest.fn(),
+      },
+      settings: { fontSizes: { gurbani: 40 }, baniLength: 'medium' },
+      changeActiveShabad,
+      updatePane: jest.fn(),
+    });
+
+    const opened = sent.find((m) => m.type !== protocol.RESPONSE_CONTROL);
+    expect(opened.type).toBe(protocol.SHABAD);
+    expect(opened.id).toBe(100);
   });
 });

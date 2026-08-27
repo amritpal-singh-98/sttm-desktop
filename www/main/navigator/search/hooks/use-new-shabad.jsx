@@ -58,12 +58,6 @@ export const useNewShabad = () => {
     if (activeShabadId !== newSelectedShabad) {
       if (currentWorkspace !== i18n.t('WORKSPACES.MULTI_PANE')) {
         setActiveShabadId(newSelectedShabad);
-        broadcast.showVerse({
-          type: protocol.SHABAD,
-          id: newSelectedShabad,
-          verseId: newSelectedVerse,
-          homeVerseId: newSelectedVerse,
-        });
       }
 
       // initialVerseId is the verse which is stored in history
@@ -75,6 +69,18 @@ export const useNewShabad = () => {
       if (searchVerse !== newSearchVerse) {
         setSearchVerse(newSearchVerse);
       }
+    }
+
+    // Outside that branch: opening a second result from the Shabad already open
+    // still moves the projector, and used to leave the phone on the old line
+    // because only a change of Shabad was announced.
+    if (currentWorkspace !== i18n.t('WORKSPACES.MULTI_PANE')) {
+      broadcast.showVerse({
+        type: protocol.SHABAD,
+        id: newSelectedShabad,
+        verseId: newSelectedVerse,
+        homeVerseId: newSelectedVerse,
+      });
     }
 
     if (newSelectedVerse && activeVerseId !== newSelectedVerse) {

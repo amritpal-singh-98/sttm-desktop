@@ -19,6 +19,16 @@ const warn = (message) =>
   }).show();
 
 /**
+ * How long to wait on the sync API before giving up.
+ *
+ * Without one the dialog can sit on its loader indefinitely, which reads to the
+ * operator as the app having hung rather than the network having failed.
+ */
+const REQUEST_TIMEOUT_MS = 8000;
+
+const request = (url) => axios.get(url, { timeout: REQUEST_TIMEOUT_MS });
+
+/**
  * Ask the sync API for a session code.
  *
  * @param {string} host This installation's user id
@@ -28,9 +38,7 @@ async function getNewCode(host) {
   try {
     const currentTimestamp = new Date().getTime();
 
-    const response = await axios.request(
-      `${SYNC_API_URL}/sync/begin/${host}?ts=${currentTimestamp}`,
-    );
+    const response = await request(`${SYNC_API_URL}/sync/begin/${host}?ts=${currentTimestamp}`);
     const {
       data: {
         data: { namespaceString },
@@ -59,7 +67,7 @@ async function existingCode() {
     return null;
   }
   try {
-    await axios.get(`${SYNC_API_URL}/sync/join/${window.namespaceString}`);
+    await request(`${SYNC_API_URL}/sync/join/${window.namespaceString}`);
     return window.namespaceString;
   } catch (error) {
     return null;
@@ -126,7 +134,7 @@ const shareSync = {
   async onEnd(namespaceString) {
     connection.closeSocket();
     try {
-      await axios.request(`${SYNC_API_URL}/sync/end/${namespaceString}`);
+      await request(`${SYNC_API_URL}/sync/end/${namespaceString}`);
     } catch (error) {
       // The session is being abandoned either way; the relay expires it.
     }

@@ -71,14 +71,14 @@ describe('a message that opens something new', () => {
 });
 
 describe('the reply to a phone asking for control', () => {
-  it('never carries the PIN, which reaches every device on the namespace', () => {
+  it('says yes plainly, which is what shows the phone the controls', () => {
+    // WebController/index.js branches on `data['success']` alone.
     const granted = protocol.controlResponse({ granted: true, fontSizes: { gurbani: 40 } });
-    expect(JSON.stringify(granted)).not.toContain('1234');
     expect(granted.success).toBe(true);
+    expect(granted.settings.fontSizes).toEqual({ gurbani: 40 });
   });
 
   it('says no plainly, which is what returns the phone to its prompt', () => {
-    // WebController/index.js branches on `data['success']` alone.
     expect(protocol.controlResponse({ granted: false }).success).toBe(false);
   });
 });

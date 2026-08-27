@@ -1,6 +1,6 @@
-import { handleRequestControl } from '../utils';
-import { changeFontSize } from '../../../quick-tools-utils';
-import { protocol } from '../../../common/sync';
+import { handleRequestControl } from './utils';
+import { changeFontSize } from '../../quick-tools-utils';
+import { protocol } from '../../common/sync';
 
 const remote = require('@electron/remote');
 
@@ -33,7 +33,7 @@ const analytics = remote.getGlobal('analytics');
  * @param {Function} args.changeActiveShabad Opens a Shabad at a verse
  * @param {Function} args.updatePane Points a pane at what is now open
  */
-const useSocketListeners = ({
+const handleSocketData = ({
   socketData,
   adminPin,
   navigator,
@@ -49,7 +49,6 @@ const useSocketListeners = ({
   const {
     activeShabadId,
     activeVerseId,
-    homeVerse,
     ceremonyId,
     sundarGutkaBaniId,
     isSundarGutkaBani,
@@ -73,7 +72,11 @@ const useSocketListeners = ({
 
   const { fontSizes, baniLength } = settings;
 
-  const isPinCorrect = parseInt(socketData.pin, 10) === adminPin;
+  // Messages the desktop raised for itself did not come over the relay and
+  // carry no PIN. Holding them to one would answer each with a refusal, and a
+  // refusal reaches every device on the namespace, so a phone that was working
+  // perfectly would be thrown back to its PIN prompt.
+  const isPinCorrect = protocol.isLocal(socketData) || parseInt(socketData.pin, 10) === adminPin;
 
   const respondToControlRequest = () =>
     handleRequestControl({
@@ -82,10 +85,11 @@ const useSocketListeners = ({
       showing: {
         activeShabadId,
         activeVerseId,
-        homeVerse,
         ceremonyId,
         sundarGutkaBaniId,
         baniLength,
+        isSundarGutkaBani,
+        isCeremonyBani,
         savedCrossPlatformId,
       },
     });
@@ -142,8 +146,11 @@ const useSocketListeners = ({
       }
 
       // A Bani or ceremony line is identified by its cross-platform id, which
-      // is what `ShabadText` watches to move the highlight.
-      if (verseId && savedCrossPlatformId !== verseId) {
+      // is what `ShabadText` watches. It is cleared once applied, so this is
+      // the phone's outstanding request rather than the last thing it ever
+      // said: without that, re-picking a line the operator had moved away from
+      // would write the same value and nothing would notice the change.
+      if (verseId) {
         setSavedCrossPlatformId(verseId);
       }
       updatePane(protocol.BANI, baniId);
@@ -173,7 +180,8 @@ const useSocketListeners = ({
         setCeremonyId(ceremonyPayload);
       }
 
-      if (verseId && savedCrossPlatformId !== verseId) {
+      // See the `bani` handler above.
+      if (verseId) {
         setSavedCrossPlatformId(verseId);
       }
       updatePane(protocol.CEREMONY, ceremonyPayload);
@@ -186,16 +194,16 @@ const useSocketListeners = ({
     },
     [protocol.REQUEST_CONTROL]: respondToControlRequest,
     [protocol.SETTINGS]: (payload) => {
-      const { settings: change } = payload;
-      if (change.action === 'changeFontSize') {
+      const change = payload.settings;
+      if (change && change.action === 'changeFontSize') {
         changeFontSize(change.target, change.value === 'plus');
+        analytics.trackEvent({
+          category: 'controller',
+          action: 'settings',
+          label: change.action,
+          value: change.value,
+        });
       }
-      analytics.trackEvent({
-        category: 'controller',
-        action: 'settings',
-        label: change.action,
-        value: change.value,
-      });
     },
   };
 
@@ -205,4 +213,4 @@ const useSocketListeners = ({
   }
 };
 
-export default useSocketListeners;
+export default handleSocketData;

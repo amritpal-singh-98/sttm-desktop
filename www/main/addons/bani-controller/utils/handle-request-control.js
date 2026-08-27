@@ -5,29 +5,33 @@ const remote = require('@electron/remote');
 const analytics = remote.getGlobal('analytics');
 
 /**
- * What the desktop is showing, as a message the phone can open.
+ * What the desktop is showing, as a message a phone can open.
  *
- * A phone that has just been granted control has nothing, so it needs an open
- * rather than a move. Where the desktop has already broadcast a line this
- * session, that is the better answer and the caller passes it through; this is
- * for the ordinary case where the operator opened a Shabad before anyone
- * connected, so nothing has been sent yet.
+ * Only reached when nothing has been broadcast yet this session; otherwise
+ * `broadcast.reopen` replays what was actually sent, which is better because it
+ * carries a Bani or ceremony line's cross-platform id.
  *
- * For a Bani or a ceremony the phone indexes lines by cross-platform id, and
- * the desktop only knows one if the phone told it. Where it does not, the
- * highlight is left out and the phone opens at the first line, which is closer
- * to right than sending an id of the wrong kind.
+ * The mode flags decide which of the three to describe, not the ids. An id is
+ * never cleared when its mode ends, so `sundarGutkaBaniId` still holds the last
+ * Bani opened hours later, and reading it first would tell every phone that
+ * connects for the rest of the session to open a Bani that closed long ago.
+ *
+ * No home line is sent. What the desktop holds is a position in the verse list,
+ * not a verse, and the phone compares it against verse ids; sending the
+ * position makes its home button throw. Left out, the phone uses the
+ * highlighted line, which is what the operator is on.
  */
 const currentlyShowing = ({
   activeShabadId,
   activeVerseId,
-  homeVerse,
   ceremonyId,
   sundarGutkaBaniId,
   baniLength,
+  isSundarGutkaBani,
+  isCeremonyBani,
   savedCrossPlatformId,
 }) => {
-  if (sundarGutkaBaniId) {
+  if (isSundarGutkaBani && sundarGutkaBaniId) {
     return {
       type: protocol.BANI,
       id: sundarGutkaBaniId,
@@ -35,7 +39,7 @@ const currentlyShowing = ({
       baniLength,
     };
   }
-  if (ceremonyId) {
+  if (isCeremonyBani && ceremonyId) {
     return {
       type: protocol.CEREMONY,
       id: ceremonyId,
@@ -47,7 +51,6 @@ const currentlyShowing = ({
       type: protocol.SHABAD,
       id: activeShabadId,
       verseId: parseInt(activeVerseId, 10),
-      homeVerseId: parseInt(homeVerse, 10),
     };
   }
   return null;

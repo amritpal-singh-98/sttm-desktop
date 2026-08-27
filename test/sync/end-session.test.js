@@ -21,13 +21,12 @@ jest.mock('noty', () => jest.fn(() => ({ show: () => {} })));
 
 let resolveEnd;
 jest.mock('axios', () => ({
-  request: jest.fn(
+  get: jest.fn(
     () =>
       new Promise((resolve) => {
         resolveEnd = resolve;
       }),
   ),
-  get: jest.fn(() => Promise.resolve({})),
 }));
 
 const shareSync = require('../../www/main/addons/bani-controller/utils/share-sync').default;

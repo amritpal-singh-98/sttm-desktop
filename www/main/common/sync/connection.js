@@ -47,10 +47,26 @@ export const socketLibraryReady = (timeout = LIBRARY_TIMEOUT_MS) => {
         resolve(true);
       } else if (Date.now() - startedAt >= timeout) {
         clearInterval(poll);
+        // A tag that never loaded would otherwise stand for ever and make
+        // `globalInit.socket` treat the fetch as already under way, so every
+        // later attempt would wait out the timeout without asking again. A
+        // session started offline could then never recover.
+        globalInit.forgetSocket();
         resolve(false);
       }
     }, POLL_INTERVAL_MS);
   });
+};
+
+/**
+ * Close the socket and forget the session.
+ */
+export const closeSocket = () => {
+  if (window.socket) {
+    window.socket.disconnect();
+  }
+  window.socket = null;
+  window.namespaceString = null;
 };
 
 /**
@@ -68,20 +84,12 @@ export const openSocket = async (namespaceString, timeout = LIBRARY_TIMEOUT_MS) 
   if (!ready) {
     return null;
   }
+  // A socket left over from another namespace would go on trying to reconnect
+  // to it for the life of the window.
+  closeSocket();
   window.namespaceString = namespaceString;
   window.socket = window.io(`${API_ENDPOINT}/${namespaceString}`);
   return window.socket;
-};
-
-/**
- * Close the socket and forget the session.
- */
-export const closeSocket = () => {
-  if (window.socket) {
-    window.socket.disconnect();
-  }
-  window.socket = null;
-  window.namespaceString = null;
 };
 
 /**

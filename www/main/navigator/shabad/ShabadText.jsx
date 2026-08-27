@@ -44,7 +44,6 @@ export const ShabadText = ({
 
   const virtuosoRef = useRef(null);
   const activeVerseRef = useRef(null);
-  const appliedCrossPlatformId = useRef(null);
 
   const {
     activeVerseId,
@@ -75,6 +74,7 @@ export const ShabadText = ({
     setCeremonyId,
     setIsCeremonyBani,
     setIsSundarGutkaBani,
+    setSavedCrossPlatformId,
   } = useStoreActions((actions) => actions.navigator);
 
   const updateTraversedVerse = (newTraversedVerse, verseIndex, crossPlatformId = null) => {
@@ -182,19 +182,19 @@ export const ShabadText = ({
   }, [filteredItems]);
 
   useEffect(() => {
-    // A phone can pick a line before the Bani has finished loading, and this
-    // used to run only when the id changed, so that pick was dropped for good:
-    // the operator had to move a line by hand before the phone worked again.
-    // Watching the verses too means the pick is applied as soon as they arrive.
-    // A ref rather than a comparison because the same id must not be reapplied
-    // when the verses reload for another reason, such as the Bani length
-    // changing, which would drag the reading back to where the phone last was.
-    if (savedCrossPlatformId === appliedCrossPlatformId.current) {
-      return;
-    }
+    // A phone can pick a line before the Bani has finished loading, so this
+    // watches the verses as well as the pick: without that, a pick made while
+    // the list was empty was dropped for good and the operator had to move a
+    // line by hand before the phone worked again.
+    //
+    // The pick is cleared once applied, which makes it the phone's outstanding
+    // request rather than the last thing it ever said. That is what lets the
+    // phone re-pick a line the operator has since moved away from, and it stops
+    // an old pick being reapplied when the verses reload for another reason,
+    // such as the Bani length changing.
     const picked = findVerseByCrossPlatformId(filteredItems, savedCrossPlatformId);
     if (picked) {
-      appliedCrossPlatformId.current = savedCrossPlatformId;
+      setSavedCrossPlatformId(null);
       updateTraversedVerse(picked.verseId, picked.verseIndex);
     }
   }, [savedCrossPlatformId, filteredItems]);

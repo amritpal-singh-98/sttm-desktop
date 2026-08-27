@@ -124,11 +124,15 @@ export const sendToBaniController = (
       verseId,
     });
   } else if (activeShabadId) {
+    // `homeVerse` is a position in the list, and the phone matches home against
+    // verse ids, so send the verse rather than the number. An unresolved one is
+    // left out and the phone falls back to the highlighted line.
+    const homeVerse = (activeShabad || [])[paneAttributes.homeVerse];
     broadcast.showVerse({
       type: protocol.SHABAD,
       id: paneAttributes.activeShabad,
       verseId: newTraversedVerse,
-      homeVerseId: paneAttributes.homeVerse,
+      homeVerseId: homeVerse && homeVerse.verseId,
     });
   }
 };

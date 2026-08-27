@@ -47,10 +47,26 @@ describe('waiting for the socket.io library', () => {
     await expect(connection.socketLibraryReady(80)).resolves.toBe(false);
   });
 
-  it('asks only once, however many attempts a session takes', async () => {
-    await connection.socketLibraryReady(10);
-    await connection.socketLibraryReady(10);
+  it('asks once while a fetch is still in flight', async () => {
+    const first = connection.socketLibraryReady(2000);
+    const second = connection.socketLibraryReady(2000);
     expect(scriptTags()).toHaveLength(1);
+
+    window.io = jest.fn();
+    await Promise.all([first, second]);
+  });
+
+  it('asks again after one that never arrived, so a session can recover', async () => {
+    // A tag left behind by a failed fetch used to read as a request already
+    // under way, so every later attempt waited out the timeout without asking.
+    await connection.socketLibraryReady(60);
+    expect(scriptTags()).toHaveLength(0);
+
+    const retry = connection.socketLibraryReady(2000);
+    expect(scriptTags()).toHaveLength(1);
+
+    window.io = jest.fn();
+    await expect(retry).resolves.toBe(true);
   });
 });
 
@@ -77,6 +93,19 @@ describe('opening the socket for a session', () => {
 
     expect(second).toBe(first);
     expect(window.io).toHaveBeenCalledTimes(1);
+  });
+
+  it('hangs up the previous session rather than leaving it reconnecting', async () => {
+    // A socket left over from another namespace goes on trying to reach it for
+    // the life of the window.
+    const disconnect = jest.fn();
+    window.io = jest.fn(() => ({ id: 'socket', disconnect }));
+    await connection.openSocket('ABC-XYZ');
+
+    await connection.openSocket('DEF-UVW');
+
+    expect(disconnect).toHaveBeenCalledTimes(1);
+    expect(window.namespaceString).toBe('DEF-UVW');
   });
 });
 
