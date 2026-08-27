@@ -79,8 +79,6 @@ const createUserSettingsState = (settingsSchema, savedSettings, userConfigPath) 
       };
 
       broadcast.showSettings(fontSizes);
-
-      return state;
     });
   });
   return userSettingsState;
