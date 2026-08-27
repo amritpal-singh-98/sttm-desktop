@@ -18,6 +18,7 @@ import {
   intelligentNextVerse,
   sendToBaniController,
   followActiveVerse,
+  findVerseByCrossPlatformId,
   FLOWER_VERSE_ID,
 } from './utils';
 
@@ -43,6 +44,7 @@ export const ShabadText = ({
 
   const virtuosoRef = useRef(null);
   const activeVerseRef = useRef(null);
+  const appliedCrossPlatformId = useRef(null);
 
   const {
     activeVerseId,
@@ -180,13 +182,22 @@ export const ShabadText = ({
   }, [filteredItems]);
 
   useEffect(() => {
-    const baniVerseIndex = filteredItems.findIndex(
-      (obj) => obj.crossPlatformId === savedCrossPlatformId,
-    );
-    if (baniVerseIndex >= 0) {
-      updateTraversedVerse(filteredItems[baniVerseIndex].ID, baniVerseIndex);
+    // A phone can pick a line before the Bani has finished loading, and this
+    // used to run only when the id changed, so that pick was dropped for good:
+    // the operator had to move a line by hand before the phone worked again.
+    // Watching the verses too means the pick is applied as soon as they arrive.
+    // A ref rather than a comparison because the same id must not be reapplied
+    // when the verses reload for another reason, such as the Bani length
+    // changing, which would drag the reading back to where the phone last was.
+    if (savedCrossPlatformId === appliedCrossPlatformId.current) {
+      return;
     }
-  }, [savedCrossPlatformId]);
+    const picked = findVerseByCrossPlatformId(filteredItems, savedCrossPlatformId);
+    if (picked) {
+      appliedCrossPlatformId.current = savedCrossPlatformId;
+      updateTraversedVerse(picked.verseId, picked.verseIndex);
+    }
+  }, [savedCrossPlatformId, filteredItems]);
 
   useEffect(() => {
     const overlayVerse = filterOverlayVerseItems(rawVerses, activeVerseId);

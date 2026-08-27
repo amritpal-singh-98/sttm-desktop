@@ -92,6 +92,11 @@ export const showVerse = (showing) => {
  * argument it replays the last line broadcast, which is what a reconnect
  * wants: the phone may have missed everything sent while the link was down.
  *
+ * An open costs the phone a refetch and a re-render, so it is not what an
+ * ordinary verse move should send. After a reconnect it is the right price:
+ * the desktop cannot know what the phone still has, or whether it is even the
+ * same device, and an open is correct from any starting point.
+ *
  * @param {Object} [showing] As for `showVerse`; defaults to the last sent
  * @returns {boolean} Whether the message was sent
  */
