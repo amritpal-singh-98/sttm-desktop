@@ -68,7 +68,6 @@ const BaniController = ({ onScreenClose, className }) => {
     isMiscSlide,
     miscSlideText,
     isMiscSlideGurmukhi,
-    savedCrossPlatformId,
   } = useStoreState((state) => state.navigator);
 
   const {
@@ -263,7 +262,6 @@ const BaniController = ({ onScreenClose, className }) => {
           isMiscSlide,
           miscSlideText,
           isMiscSlideGurmukhi,
-          savedCrossPlatformId,
         },
         actions: {
           setIsCeremonyBani,

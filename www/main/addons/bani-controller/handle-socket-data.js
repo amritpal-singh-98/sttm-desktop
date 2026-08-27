@@ -40,7 +40,6 @@ const handleSocketData = ({
     isMiscSlide,
     miscSlideText,
     isMiscSlideGurmukhi,
-    savedCrossPlatformId,
   } = navigator;
 
   const {
@@ -72,7 +71,6 @@ const handleSocketData = ({
         baniLength,
         isSundarGutkaBani,
         isCeremonyBani,
-        savedCrossPlatformId,
       },
     });
 

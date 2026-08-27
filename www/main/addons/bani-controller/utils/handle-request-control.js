@@ -8,13 +8,19 @@ const analytics = remote.getGlobal('analytics');
  * What the desktop is showing, as a message a phone can open.
  *
  * Only reached when nothing has been broadcast this session; otherwise
- * `broadcast.reopen` replays what was sent, which carries a Bani or ceremony
- * line's cross-platform id.
+ * `broadcast.reopen` replays what was sent, which is better because it carries
+ * a Bani or ceremony line's cross-platform id.
  *
  * The mode flags decide which of the three to describe. An id is never cleared
  * when its mode ends, so reading the ids would open a Bani that closed hours
- * ago. No home line is sent: the desktop holds a position in the verse list and
- * the phone matches against verse ids.
+ * ago.
+ *
+ * A Bani or ceremony carries no line. The phone names those by a cross-platform
+ * id, and the navigator does not hold one: only the pane that rendered the
+ * verses does, and it puts it on the wire itself the moment the operator moves.
+ * Left out, the phone opens at the first line, which is where a Bani starts.
+ * The same goes for the home line of a Shabad, which the desktop keeps as a
+ * position in the verse list while the phone matches against verse ids.
  */
 const currentlyShowing = ({
   activeShabadId,
@@ -24,29 +30,15 @@ const currentlyShowing = ({
   baniLength,
   isSundarGutkaBani,
   isCeremonyBani,
-  savedCrossPlatformId,
 }) => {
   if (isSundarGutkaBani && sundarGutkaBaniId) {
-    return {
-      type: protocol.BANI,
-      id: sundarGutkaBaniId,
-      verseId: savedCrossPlatformId,
-      baniLength,
-    };
+    return { type: protocol.BANI, id: sundarGutkaBaniId, baniLength };
   }
   if (isCeremonyBani && ceremonyId) {
-    return {
-      type: protocol.CEREMONY,
-      id: ceremonyId,
-      verseId: savedCrossPlatformId,
-    };
+    return { type: protocol.CEREMONY, id: ceremonyId };
   }
   if (activeShabadId) {
-    return {
-      type: protocol.SHABAD,
-      id: activeShabadId,
-      verseId: parseInt(activeVerseId, 10),
-    };
+    return { type: protocol.SHABAD, id: activeShabadId, verseId: parseInt(activeVerseId, 10) };
   }
   return null;
 };

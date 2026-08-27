@@ -180,3 +180,47 @@ describe('a phone connecting while a Bani that has since closed is remembered', 
     expect(opened.id).toBe(100);
   });
 });
+
+describe('every message the desktop puts on the wire', () => {
+  it('carries a plain number where the phone expects a verse', () => {
+    // The phone compares `highlight` against a parsed verse id, so anything
+    // else silently matches nothing. A pending phone pick is an object, and it
+    // once reached the wire through the grant path.
+    const messages = [];
+    const record = () => {
+      handleMessage({ host: 'sttm-web', type: protocol.REQUEST_CONTROL, pin: PIN });
+      sent.forEach((message) => messages.push(message));
+    };
+
+    record();
+    handleMessage(
+      { host: 'sttm-web', type: protocol.REQUEST_CONTROL, pin: PIN },
+      { sundarGutkaBaniId: 7, isSundarGutkaBani: true },
+    );
+    sent.forEach((message) => messages.push(message));
+
+    messages
+      .filter((message) => 'highlight' in message)
+      .forEach((message) => {
+        expect(typeof message.highlight).toBe('number');
+      });
+    messages
+      .filter((message) => 'homeId' in message && message.homeId !== undefined)
+      .forEach((message) => {
+        expect(typeof message.homeId).toBe('number');
+      });
+  });
+
+  it('leaves the line out for a Bani rather than inventing one', () => {
+    // Only the pane that rendered the verses knows a Bani line's cross-platform
+    // id, and it sends one itself as soon as the operator moves. Left out, the
+    // phone opens at the first line.
+    handleMessage(
+      { host: 'sttm-web', type: protocol.REQUEST_CONTROL, pin: PIN },
+      { sundarGutkaBaniId: 7, isSundarGutkaBani: true },
+    );
+    const opened = sent.find((message) => message.type === protocol.BANI);
+    expect(opened.highlight).toBeUndefined();
+    expect(opened.baniLength).toBe('medium');
+  });
+});
