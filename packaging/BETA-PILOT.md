@@ -41,6 +41,21 @@ module and stops.
 npx electron-builder --win --x64 --publish never --config.npmRebuild=false
 ```
 
+### If the build stops on `No module named 'distutils'`
+
+`mdns` builds through node-gyp 9.4.1, which imports `distutils`. Python removed it in 3.12, so
+a machine whose default Python is newer fails here even with a working C++ toolchain. Point
+node-gyp at a Python that has it, either 3.11 or a newer one with `setuptools` installed, which
+supplies a replacement:
+
+```sh
+<python-3.12>/python.exe -m pip install setuptools
+$env:PYTHON = "<python-3.12>/python.exe"
+```
+
+The same drift breaks the upstream Windows build workflow, which fails on the runner image's
+Visual Studio 18 for the same reason: a pinned toolchain meeting a moved environment.
+
 Nothing in the app requires `mdns` directly — `node-mdns-easy` falls back to the pure-JS
 `mdns-js` — and the two remaining native modules (`realm`, `sharp`) are both N-API and therefore
 ABI-stable across Node and Electron. The only expected casualty is Chromecast device discovery,
