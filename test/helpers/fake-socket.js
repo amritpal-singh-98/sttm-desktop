@@ -5,6 +5,7 @@
 const fakeSocket = () => {
   const handlers = {};
   const sent = [];
+  let connectCalls = 0;
 
   return {
     on: (event, handler) => {
@@ -14,10 +15,17 @@ const fakeSocket = () => {
       delete handlers[event];
     },
     emit: (event, payload) => sent.push({ event, payload }),
-    /** Raise an event as socket.io would. */
-    fire: (event) => handlers[event] && handlers[event](),
+    connect: () => {
+      connectCalls += 1;
+    },
+    /** Raise an event as socket.io would, with its reason where there is one. */
+    fire: (event, reason) => handlers[event] && handlers[event](reason),
     /** Whether anything is listening for an event. */
     listensFor: (event) => !!handlers[event],
+    /** How many times something asked this socket to reconnect. */
+    get connectCalls() {
+      return connectCalls;
+    },
     /** Every payload emitted, in order. */
     sent,
   };

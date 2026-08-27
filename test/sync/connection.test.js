@@ -180,3 +180,64 @@ describe('following whether the link is up', () => {
     expect(socket.listensFor('connect_error')).toBe(false);
   });
 });
+
+describe('a socket the relay closed deliberately', () => {
+  // socket.io retries a transport failure on its own but waits to be told after
+  // `io server disconnect`, which is what a relay restart looks like.
+  const closedByServer = (socket) => socket.fire('disconnect', 'io server disconnect');
+
+  it('is asked to connect again', () => {
+    jest.useFakeTimers();
+    const socket = fakeSocket();
+    connection.watchSocket(socket, { onUp: jest.fn(), onDown: jest.fn(), onReconnect: jest.fn() });
+
+    closedByServer(socket);
+    jest.runOnlyPendingTimers();
+
+    expect(socket.connectCalls).toBe(1);
+    jest.useRealTimers();
+  });
+
+  it('is asked once however many times it is closed', () => {
+    jest.useFakeTimers();
+    const socket = fakeSocket();
+    connection.watchSocket(socket, { onUp: jest.fn(), onDown: jest.fn(), onReconnect: jest.fn() });
+
+    closedByServer(socket);
+    closedByServer(socket);
+    closedByServer(socket);
+    jest.runOnlyPendingTimers();
+
+    expect(socket.connectCalls).toBe(1);
+    jest.useRealTimers();
+  });
+
+  it('is left alone once the session has ended', () => {
+    jest.useFakeTimers();
+    const socket = fakeSocket();
+    const detach = connection.watchSocket(socket, {
+      onUp: jest.fn(),
+      onDown: jest.fn(),
+      onReconnect: jest.fn(),
+    });
+
+    closedByServer(socket);
+    detach();
+    jest.runOnlyPendingTimers();
+
+    expect(socket.connectCalls).toBe(0);
+    jest.useRealTimers();
+  });
+
+  it('is not retried after an ordinary drop, which socket.io handles itself', () => {
+    jest.useFakeTimers();
+    const socket = fakeSocket();
+    connection.watchSocket(socket, { onUp: jest.fn(), onDown: jest.fn(), onReconnect: jest.fn() });
+
+    socket.fire('disconnect', 'transport close');
+    jest.runOnlyPendingTimers();
+
+    expect(socket.connectCalls).toBe(0);
+    jest.useRealTimers();
+  });
+});

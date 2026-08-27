@@ -104,6 +104,7 @@ export const watchSocket = (socket, { onUp, onDown, onReconnect }) => {
     hasDropped = true;
     onDown();
     if (reason === 'io server disconnect') {
+      clearTimeout(retry);
       retry = setTimeout(() => socket.connect(), RETRY_DELAY_MS);
     }
   };
