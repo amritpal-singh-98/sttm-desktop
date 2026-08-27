@@ -24,14 +24,19 @@ const PIN = 4821;
 let sent;
 let changeActiveShabad;
 
-const listen = (socketData) => {
+/**
+ * Hand the handler a message.
+ *
+ * @param {Object} socketData The message
+ * @param {Object} [navigatorState] Overrides for what the desktop is showing
+ */
+const handleMessage = (socketData, navigatorState = {}) => {
   handleSocketData({
     socketData,
     adminPin: PIN,
     navigator: {
       activeShabadId: 100,
       activeVerseId: 11,
-      homeVerse: 1,
       ceremonyId: null,
       sundarGutkaBaniId: null,
       isSundarGutkaBani: false,
@@ -40,6 +45,7 @@ const listen = (socketData) => {
       miscSlideText: '',
       isMiscSlideGurmukhi: false,
       savedCrossPlatformId: null,
+      ...navigatorState,
     },
     actions: {
       setIsCeremonyBani: jest.fn(),
@@ -57,7 +63,7 @@ const listen = (socketData) => {
   });
 };
 
-const replies = () => sent.filter((m) => m.type === protocol.RESPONSE_CONTROL);
+const replies = () => sent.filter((message) => message.type === protocol.RESPONSE_CONTROL);
 
 beforeEach(() => {
   sent = [];
@@ -73,35 +79,35 @@ describe('a phone with the wrong PIN', () => {
   const wrongPin = { host: 'sttm-web', type: protocol.SHABAD, pin: 1111, shabadId: 7, verseId: 8 };
 
   it('is not obeyed', () => {
-    listen(wrongPin);
+    handleMessage(wrongPin);
     expect(changeActiveShabad).not.toHaveBeenCalled();
   });
 
   it('is told plainly that it failed', () => {
-    listen(wrongPin);
+    handleMessage(wrongPin);
     expect(replies()).toHaveLength(1);
     expect(replies()[0].success).toBe(false);
   });
 
   it('is not told the PIN', () => {
-    listen(wrongPin);
+    handleMessage(wrongPin);
     expect(JSON.stringify(sent)).not.toContain(String(PIN));
   });
 
   it('is not sent what the desktop is showing', () => {
-    listen(wrongPin);
+    handleMessage(wrongPin);
     expect(sent.filter((m) => m.type === protocol.SHABAD)).toHaveLength(0);
   });
 });
 
 describe('a phone with the right PIN', () => {
   it('is obeyed', () => {
-    listen({ host: 'sttm-web', type: protocol.SHABAD, pin: PIN, shabadId: 7, verseId: 8 });
+    handleMessage({ host: 'sttm-web', type: protocol.SHABAD, pin: PIN, shabadId: 7, verseId: 8 });
     expect(changeActiveShabad).toHaveBeenCalledWith(7, 8);
   });
 
   it('is let in, and sent what is showing so it opens in step', () => {
-    listen({ host: 'sttm-web', type: protocol.REQUEST_CONTROL, pin: PIN });
+    handleMessage({ host: 'sttm-web', type: protocol.REQUEST_CONTROL, pin: PIN });
 
     expect(replies()[0].success).toBe(true);
     const opened = sent.find((m) => m.type === protocol.SHABAD);
@@ -110,14 +116,20 @@ describe('a phone with the right PIN', () => {
   });
 
   it('is accepted whether the PIN arrives as a number or as text', () => {
-    listen({ host: 'sttm-web', type: protocol.REQUEST_CONTROL, pin: String(PIN) });
+    handleMessage({ host: 'sttm-web', type: protocol.REQUEST_CONTROL, pin: String(PIN) });
     expect(replies()[0].success).toBe(true);
   });
 });
 
 describe('a message this desktop sent', () => {
   it('is ignored, because the relay echoes it back', () => {
-    listen({ host: 'sttm-desktop', type: protocol.SHABAD, pin: PIN, shabadId: 7, verseId: 8 });
+    handleMessage({
+      host: 'sttm-desktop',
+      type: protocol.SHABAD,
+      pin: PIN,
+      shabadId: 7,
+      verseId: 8,
+    });
     expect(changeActiveShabad).not.toHaveBeenCalled();
     expect(sent).toHaveLength(0);
   });
@@ -125,11 +137,13 @@ describe('a message this desktop sent', () => {
 
 describe('a message of a type this desktop does not know', () => {
   it('is dropped rather than throwing', () => {
-    expect(() => listen({ host: 'sttm-web', type: 'something-new', pin: PIN })).not.toThrow();
+    expect(() =>
+      handleMessage({ host: 'sttm-web', type: 'something-new', pin: PIN }),
+    ).not.toThrow();
   });
 
   it('is dropped rather than throwing when there is no message at all', () => {
-    expect(() => listen(null)).not.toThrow();
+    expect(() => handleMessage(null)).not.toThrow();
   });
 });
 
@@ -139,7 +153,7 @@ describe('a message the desktop raised for itself over IPC', () => {
   const local = { host: 'local-ipc', type: protocol.SHABAD, shabadId: 7, verseId: 8 };
 
   it('is acted on, because it did not come over the relay', () => {
-    listen(local);
+    handleMessage(local);
     expect(changeActiveShabad).toHaveBeenCalledWith(7, 8);
   });
 
@@ -147,7 +161,7 @@ describe('a message the desktop raised for itself over IPC', () => {
     // A refusal reaches the whole namespace, and the web reads any `success:
     // false` as its own rejection, so a connected phone would be returned to
     // its PIN prompt by a message it never sent.
-    listen(local);
+    handleMessage(local);
     expect(replies()).toHaveLength(0);
   });
 });
@@ -156,37 +170,12 @@ describe('a phone connecting while a Bani that has since closed is remembered', 
   it('is told about the Shabad on screen, not the stale Bani id', () => {
     // Neither id is cleared when its mode ends, so only the flags say which of
     // the three is really open.
-    handleSocketData({
-      socketData: { host: 'sttm-web', type: protocol.REQUEST_CONTROL, pin: PIN },
-      adminPin: PIN,
-      navigator: {
-        activeShabadId: 100,
-        activeVerseId: 11,
-        ceremonyId: null,
-        sundarGutkaBaniId: 7,
-        isSundarGutkaBani: false,
-        isCeremonyBani: false,
-        isMiscSlide: false,
-        miscSlideText: '',
-        isMiscSlideGurmukhi: false,
-        savedCrossPlatformId: null,
-      },
-      actions: {
-        setIsCeremonyBani: jest.fn(),
-        setIsSundarGutkaBani: jest.fn(),
-        setSundarGutkaBaniId: jest.fn(),
-        setCeremonyId: jest.fn(),
-        setIsMiscSlide: jest.fn(),
-        setMiscSlideText: jest.fn(),
-        setIsMiscSlideGurmukhi: jest.fn(),
-        setSavedCrossPlatformId: jest.fn(),
-      },
-      settings: { fontSizes: { gurbani: 40 }, baniLength: 'medium' },
-      changeActiveShabad,
-      updatePane: jest.fn(),
-    });
+    handleMessage(
+      { host: 'sttm-web', type: protocol.REQUEST_CONTROL, pin: PIN },
+      { sundarGutkaBaniId: 7, isSundarGutkaBani: false },
+    );
 
-    const opened = sent.find((m) => m.type !== protocol.RESPONSE_CONTROL);
+    const opened = sent.find((message) => message.type !== protocol.RESPONSE_CONTROL);
     expect(opened.type).toBe(protocol.SHABAD);
     expect(opened.id).toBe(100);
   });

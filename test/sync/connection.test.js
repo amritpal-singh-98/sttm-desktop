@@ -12,6 +12,7 @@
  */
 
 const connection = require('../../www/main/common/sync/connection');
+const { fakeSocket } = require('../helpers/fake-socket');
 
 const scriptTags = () => document.querySelectorAll('script[src*="socket.io"]');
 
@@ -25,17 +26,17 @@ beforeEach(() => {
 describe('waiting for the socket.io library', () => {
   it('does not wait at all when it is already there', async () => {
     window.io = jest.fn();
-    await expect(connection.socketLibraryReady(50)).resolves.toBe(true);
+    await expect(connection.waitForSocketLibrary(50)).resolves.toBe(true);
   });
 
   it('asks for it when it is missing', async () => {
-    const waiting = connection.socketLibraryReady(10);
+    const waiting = connection.waitForSocketLibrary(10);
     expect(scriptTags()).toHaveLength(1);
     await waiting;
   });
 
   it('waits for it to arrive rather than assuming it has', async () => {
-    const waiting = connection.socketLibraryReady(2000);
+    const waiting = connection.waitForSocketLibrary(2000);
     setTimeout(() => {
       window.io = jest.fn();
     }, 120);
@@ -44,12 +45,12 @@ describe('waiting for the socket.io library', () => {
   });
 
   it('gives up rather than waiting for ever', async () => {
-    await expect(connection.socketLibraryReady(80)).resolves.toBe(false);
+    await expect(connection.waitForSocketLibrary(80)).resolves.toBe(false);
   });
 
   it('asks once while a fetch is still in flight', async () => {
-    const first = connection.socketLibraryReady(2000);
-    const second = connection.socketLibraryReady(2000);
+    const first = connection.waitForSocketLibrary(2000);
+    const second = connection.waitForSocketLibrary(2000);
     expect(scriptTags()).toHaveLength(1);
 
     window.io = jest.fn();
@@ -59,10 +60,10 @@ describe('waiting for the socket.io library', () => {
   it('asks again after one that never arrived, so a session can recover', async () => {
     // A tag left behind by a failed fetch used to read as a request already
     // under way, so every later attempt waited out the timeout without asking.
-    await connection.socketLibraryReady(60);
+    await connection.waitForSocketLibrary(60);
     expect(scriptTags()).toHaveLength(0);
 
-    const retry = connection.socketLibraryReady(2000);
+    const retry = connection.waitForSocketLibrary(2000);
     expect(scriptTags()).toHaveLength(1);
 
     window.io = jest.fn();
@@ -129,20 +130,6 @@ describe('ending a session', () => {
 });
 
 describe('following whether the link is up', () => {
-  const fakeSocket = () => {
-    const handlers = {};
-    return {
-      on: (event, handler) => {
-        handlers[event] = handler;
-      },
-      off: (event) => {
-        delete handlers[event];
-      },
-      fire: (event) => handlers[event] && handlers[event](),
-      has: (event) => !!handlers[event],
-    };
-  };
-
   it('says when the link comes up and when it goes', () => {
     const socket = fakeSocket();
     const onUp = jest.fn();
@@ -186,10 +173,10 @@ describe('following whether the link is up', () => {
       onReconnect: jest.fn(),
     });
 
-    expect(socket.has('connect')).toBe(true);
+    expect(socket.listensFor('connect')).toBe(true);
     detach();
-    expect(socket.has('connect')).toBe(false);
-    expect(socket.has('disconnect')).toBe(false);
-    expect(socket.has('connect_error')).toBe(false);
+    expect(socket.listensFor('connect')).toBe(false);
+    expect(socket.listensFor('disconnect')).toBe(false);
+    expect(socket.listensFor('connect_error')).toBe(false);
   });
 });

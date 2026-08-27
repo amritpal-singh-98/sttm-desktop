@@ -1,26 +1,13 @@
 /**
- * Working out which line the pane should highlight.
- *
- * The pane highlights by index, but everything that moves the reading names a
- * verse: the operator clicking a line, the arrow keys, and a phone on the Bani
- * Controller. Both helpers here turn what arrived into the `{ index: verseId }`
- * pair the pane draws from, and both answer null when there is nothing to do,
- * so a caller never re-renders for a highlight that is already right.
+ * Which line the pane should highlight, when the operator did not click it.
  */
 
 /**
  * Follow the verse that is now active.
  *
- * The index used to come from a line number the phone sent alongside its
- * selection, which failed in both directions: the web controller does not send
- * one from its search results, so nothing moved, and once set it was never
- * cleared, so a stale one silently held the highlight still. Reading the index
- * off the verses on screen has neither problem and works whoever moved.
- *
- * @param {Array} verses The verses on screen, in order
- * @param {Object} activeVerse The current highlight, as `{ index: verseId }`
- * @param {number} activeVerseId The verse that should be highlighted
- * @returns {Object|null} The new highlight, or null if it is already right
+ * The index is read off the verses on screen rather than taken from a line
+ * number the phone sends, which its search results omit. Returns null when the
+ * highlight is already right, so a caller does not re-render for nothing.
  */
 export const followActiveVerse = (verses, activeVerse, activeVerseId) => {
   const index = verses.findIndex((verse) => verse.verseId === activeVerseId);
@@ -31,20 +18,11 @@ export const followActiveVerse = (verses, activeVerse, activeVerseId) => {
 };
 
 /**
- * Find the line a phone picked.
+ * Find the line a phone picked, by the cross-platform id Banis and ceremonies
+ * are indexed by on both platforms.
  *
- * Banis and ceremonies are indexed across platforms by a cross-platform id
- * rather than by verse, because the phone fetches them from the API and the
- * desktop reads them from its own database. Only that id is common to both.
- *
- * Returns the verse id, not the position: they are different fields on the same
- * object, `verseId` and `ID`, and passing the position is what stopped a line
- * picked on a phone from ever highlighting. The pane compares the id it is given
- * against each verse's own id, so a position silently matches nothing.
- *
- * @param {Array} verses The verses on screen, in order
- * @param {number} crossPlatformId The line the phone picked
- * @returns {Object|null} `{ verseId, verseIndex }`, or null if not on screen
+ * Returns `{ verseId, verseIndex }`. The verse and its position are different
+ * fields on the same object, `verseId` and `ID`, and the pane matches on the id.
  */
 export const findVerseByCrossPlatformId = (verses, crossPlatformId) => {
   if (!crossPlatformId) {

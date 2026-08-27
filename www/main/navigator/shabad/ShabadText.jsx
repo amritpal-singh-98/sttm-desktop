@@ -182,18 +182,12 @@ export const ShabadText = ({
   }, [filteredItems]);
 
   useEffect(() => {
-    // A phone can pick a line before the Bani has finished loading, so this
-    // watches the verses as well as the pick: without that, a pick made while
-    // the list was empty was dropped for good and the operator had to move a
-    // line by hand before the phone worked again.
-    //
-    // The pick is cleared once applied, which makes it the phone's outstanding
-    // request rather than the last thing it ever said. That is what lets the
-    // phone re-pick a line the operator has since moved away from, and it stops
-    // an old pick being reapplied when the verses reload for another reason,
-    // such as the Bani length changing.
+    // Watches the verses too, because a phone can pick a line before the Bani
+    // has finished loading and there would be nothing to match it against.
     const picked = findVerseByCrossPlatformId(filteredItems, savedCrossPlatformId);
     if (picked) {
+      // Clearing it keeps this a one-shot request, so the phone can pick the
+      // same line again after the operator has moved away from it.
       setSavedCrossPlatformId(null);
       updateTraversedVerse(picked.verseId, picked.verseIndex);
     }
@@ -213,8 +207,6 @@ export const ShabadText = ({
       (isSundarGutkaBani && sundarGutkaBaniId === paneAttributes.activeShabad) ||
       (!isSundarGutkaBani && !isCeremonyBani && activeShabadId === paneAttributes.activeShabad)
     ) {
-      // Follow the active verse whoever moved it, including a phone on the Bani
-      // Controller.
       const nextActiveVerse = followActiveVerse(filteredItems, activeVerse, activeVerseId);
       if (nextActiveVerse) {
         setActiveVerse(nextActiveVerse);

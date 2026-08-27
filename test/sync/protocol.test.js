@@ -31,7 +31,7 @@ describe('a message that moves to another line', () => {
 
   it('is addressed from the desktop, so the desktop ignores its own echo', () => {
     expect(move.host).toBe('sttm-desktop');
-    expect(protocol.isRemote(move)).toBe(false);
+    expect(protocol.isFromElsewhere(move)).toBe(false);
   });
 
   it('works the same way for a Bani and for a ceremony', () => {
@@ -85,12 +85,12 @@ describe('the reply to a phone asking for control', () => {
 
 describe('deciding whether a message came from elsewhere', () => {
   it('accepts one from the phone', () => {
-    expect(protocol.isRemote({ host: 'sttm-web' })).toBe(true);
+    expect(protocol.isFromElsewhere({ host: 'sttm-web' })).toBe(true);
   });
 
   it('rejects this desktop, and anything empty', () => {
-    expect(protocol.isRemote({ host: 'sttm-desktop' })).toBe(false);
-    expect(protocol.isRemote(null)).toBe(false);
-    expect(protocol.isRemote(undefined)).toBe(false);
+    expect(protocol.isFromElsewhere({ host: 'sttm-desktop' })).toBe(false);
+    expect(protocol.isFromElsewhere(null)).toBe(false);
+    expect(protocol.isFromElsewhere(undefined)).toBe(false);
   });
 });

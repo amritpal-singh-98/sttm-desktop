@@ -7,31 +7,15 @@ const remote = require('@electron/remote');
 const analytics = remote.getGlobal('analytics');
 
 /**
- * Act on a message from a phone.
- *
- * Takes one object rather than a row of positional arguments. It used to take
- * twenty-five, and one of them was passed in the wrong place: the PIN itself
- * went where the result of checking the PIN was expected. Grouping them by what
- * they are makes a name have to match, so the same slip cannot happen quietly.
- *
- * Anything this desktop sent is ignored. The relay echoes a message back to
- * whoever sent it, so without that check the desktop would act on its own
- * broadcasts.
+ * Act on a message from a phone, or one the desktop raised locally.
  *
  * A message whose PIN does not match is answered rather than obeyed, which
  * returns the phone to its prompt. That reply reaches every device on the
  * namespace, so a PIN mistyped on a second phone sends the first one back to
- * its prompt too. That is a property of a relay with no addressing and cannot
- * be fixed from this end.
+ * its prompt too: a property of a relay with no addressing, not fixable here.
  *
- * @param {Object} args
- * @param {Object} args.socketData The message received
- * @param {number} args.adminPin The PIN this session issued
- * @param {Object} args.navigator Navigator state, read
- * @param {Object} args.actions Navigator actions, written
- * @param {Object} args.settings `fontSizes` and `baniLength`
- * @param {Function} args.changeActiveShabad Opens a Shabad at a verse
- * @param {Function} args.updatePane Points a pane at what is now open
+ * @param {Object} args `socketData`, `adminPin`, `navigator` state, `actions`,
+ *   `settings`, `changeActiveShabad` and `updatePane`
  */
 const handleSocketData = ({
   socketData,
@@ -42,7 +26,7 @@ const handleSocketData = ({
   changeActiveShabad,
   updatePane,
 }) => {
-  if (!socketData || !protocol.isRemote(socketData)) {
+  if (!socketData || !protocol.isFromElsewhere(socketData)) {
     return;
   }
 
@@ -72,10 +56,8 @@ const handleSocketData = ({
 
   const { fontSizes, baniLength } = settings;
 
-  // Messages the desktop raised for itself did not come over the relay and
-  // carry no PIN. Holding them to one would answer each with a refusal, and a
-  // refusal reaches every device on the namespace, so a phone that was working
-  // perfectly would be thrown back to its PIN prompt.
+  // Local messages carry no PIN. Holding them to one would answer each with a
+  // refusal, and a refusal reaches every device on the namespace.
   const isPinCorrect = protocol.isLocal(socketData) || parseInt(socketData.pin, 10) === adminPin;
 
   const respondToControlRequest = () =>
@@ -94,7 +76,7 @@ const handleSocketData = ({
       },
     });
 
-  const listenerActions = {
+  const messageHandlers = {
     [protocol.SHABAD]: (payload) => {
       const shabadId = parseInt(payload.shabadId, 10);
       const verseId = parseInt(payload.verseId, 10);
@@ -145,11 +127,8 @@ const handleSocketData = ({
         setSundarGutkaBaniId(baniId);
       }
 
-      // A Bani or ceremony line is identified by its cross-platform id, which
-      // is what `ShabadText` watches. It is cleared once applied, so this is
-      // the phone's outstanding request rather than the last thing it ever
-      // said: without that, re-picking a line the operator had moved away from
-      // would write the same value and nothing would notice the change.
+      // A one-shot request, cleared once applied, so the phone can pick the
+      // same line again after the operator has moved away from it.
       if (verseId) {
         setSavedCrossPlatformId(verseId);
       }
@@ -162,9 +141,8 @@ const handleSocketData = ({
       });
     },
     [protocol.CEREMONY]: (payload) => {
-      const ceremonyPayload = parseInt(payload.ceremonyId, 10);
+      const nextCeremonyId = parseInt(payload.ceremonyId, 10);
       const verseId = parseInt(payload.verseId, 10);
-      // See the `bani` handler above.
       if (isMiscSlide) {
         setIsMiscSlide(false);
       }
@@ -176,20 +154,19 @@ const handleSocketData = ({
         setIsSundarGutkaBani(false);
       }
 
-      if (ceremonyId !== ceremonyPayload) {
-        setCeremonyId(ceremonyPayload);
+      if (ceremonyId !== nextCeremonyId) {
+        setCeremonyId(nextCeremonyId);
       }
 
-      // See the `bani` handler above.
       if (verseId) {
         setSavedCrossPlatformId(verseId);
       }
-      updatePane(protocol.CEREMONY, ceremonyPayload);
+      updatePane(protocol.CEREMONY, nextCeremonyId);
       analytics.trackEvent({
         category: 'controller',
         action: 'ceremony',
         label: 'ceremonyId',
-        value: ceremonyPayload,
+        value: nextCeremonyId,
       });
     },
     [protocol.REQUEST_CONTROL]: respondToControlRequest,
@@ -207,9 +184,9 @@ const handleSocketData = ({
     },
   };
 
-  const act = isPinCorrect ? listenerActions[socketData.type] : respondToControlRequest;
-  if (act) {
-    act(socketData);
+  const handler = isPinCorrect ? messageHandlers[socketData.type] : respondToControlRequest;
+  if (handler) {
+    handler(socketData);
   }
 };
 
