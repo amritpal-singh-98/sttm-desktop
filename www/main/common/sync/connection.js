@@ -1,4 +1,5 @@
-import { API_ENDPOINT, SOCKET_SCRIPT_SOURCE } from '../constants/api-urls';
+import { API_ENDPOINT } from '../constants/api-urls';
+import globalInit from '../constants/global-init';
 
 /**
  * Getting, and keeping, a live socket to the sync relay.
@@ -18,17 +19,13 @@ export const LIBRARY_TIMEOUT_MS = 10000;
 
 const POLL_INTERVAL_MS = 50;
 
-const injectScript = () => {
-  if (document.querySelector(`script[src="${SOCKET_SCRIPT_SOURCE}"]`)) {
-    return;
-  }
-  const script = document.createElement('script');
-  script.src = SOCKET_SCRIPT_SOURCE;
-  document.body.appendChild(script);
-};
-
 /**
  * Resolve once socket.io has loaded, or give up.
+ *
+ * The app asks for the script at startup, well before anyone opens the sync
+ * dialog, so usually it is already here. Asking again is what covers a session
+ * started before it arrived, or after a failed fetch; `globalInit.socket` only
+ * adds a tag if one is not already on the page.
  *
  * Polling rather than listening for the tag's `load` event: the tag may already
  * be there from an earlier attempt and may already have fired, in which case no
@@ -41,7 +38,7 @@ export const socketLibraryReady = (timeout = LIBRARY_TIMEOUT_MS) => {
   if (window.io) {
     return Promise.resolve(true);
   }
-  injectScript();
+  globalInit.socket();
   return new Promise((resolve) => {
     const startedAt = Date.now();
     const poll = setInterval(() => {

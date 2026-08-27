@@ -114,15 +114,22 @@ const shareSync = {
   /**
    * End a session on the relay and drop the socket.
    *
+   * The socket goes first and synchronously. Telling the relay is best effort,
+   * and awaiting it would leave `window.socket` and `window.namespaceString`
+   * pointing at a session being torn down: starting a new session in that
+   * window would find the old code still joinable and hand it straight back,
+   * and the late `closeSocket` would then drop the socket the new session had
+   * just adopted. Reissuing a code does exactly that, so the order matters.
+   *
    * @param {string} namespaceString The session to end
    */
   async onEnd(namespaceString) {
+    connection.closeSocket();
     try {
       await axios.request(`${SYNC_API_URL}/sync/end/${namespaceString}`);
     } catch (error) {
       // The session is being abandoned either way; the relay expires it.
     }
-    connection.closeSocket();
   },
 };
 
