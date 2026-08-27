@@ -11,6 +11,7 @@ import globalInit from '../constants/global-init';
 
 const LIBRARY_TIMEOUT_MS = 10000;
 const POLL_INTERVAL_MS = 50;
+const RETRY_DELAY_MS = 1000;
 
 /**
  * Wait for socket.io, asking for it if nothing has yet.
@@ -77,8 +78,11 @@ export const openSocket = async (namespaceString, timeout = LIBRARY_TIMEOUT_MS) 
 /**
  * Follow whether the socket is up, so a reconnect can replay what was missed.
  *
- * socket.io reconnects on its own; what matters is that the desktop knows it
- * happened, because the relay holds nothing for a client that was away.
+ * socket.io reconnects on its own after a transport failure, but not after the
+ * server closes the connection deliberately: that arrives as `io server
+ * disconnect` and the client waits to be told. A relay restart looks exactly
+ * like that, so it is retried here or the session would sit reporting itself as
+ * reconnecting for the rest of the programme.
  *
  * @param {Object} socket The socket to watch
  * @param {Object} handlers `onUp`, `onDown`, and `onReconnect` for a connect
@@ -87,6 +91,7 @@ export const openSocket = async (namespaceString, timeout = LIBRARY_TIMEOUT_MS) 
  */
 export const watchSocket = (socket, { onUp, onDown, onReconnect }) => {
   let hasDropped = false;
+  let retry = null;
 
   const handleConnect = () => {
     onUp();
@@ -95,9 +100,12 @@ export const watchSocket = (socket, { onUp, onDown, onReconnect }) => {
       onReconnect();
     }
   };
-  const handleDrop = () => {
+  const handleDrop = (reason) => {
     hasDropped = true;
     onDown();
+    if (reason === 'io server disconnect') {
+      retry = setTimeout(() => socket.connect(), RETRY_DELAY_MS);
+    }
   };
 
   socket.on('connect', handleConnect);
@@ -105,6 +113,7 @@ export const watchSocket = (socket, { onUp, onDown, onReconnect }) => {
   socket.on('connect_error', handleDrop);
 
   return () => {
+    clearTimeout(retry);
     socket.off('connect', handleConnect);
     socket.off('disconnect', handleDrop);
     socket.off('connect_error', handleDrop);

@@ -40,7 +40,11 @@ const BaniController = ({ onScreenClose, className }) => {
   const [codeLabel, setCodeLabel] = useState('');
   const [isFetchingCode, setFetchingCode] = useState(false);
   const [isAdminPinVisible, setAdminPinVisibility] = useState(true);
-  const [socketData, setSocketData] = useState(null);
+  const [inbox, setInbox] = useState([]);
+
+  // A queue rather than one slot: React batches, so two messages delivered in
+  // the same task would collapse and the first would never be acted on.
+  const queue = (message) => setInbox((waiting) => [...waiting, message]);
   const [isLinkUp, setLinkUp] = useState(false);
   const [hasLinked, setHasLinked] = useState(false);
 
@@ -206,8 +210,8 @@ const BaniController = ({ onScreenClose, className }) => {
       return undefined;
     }
     const socket = window.socket;
-    const receive = (data) => setSocketData(data);
-    socket.on(protocol.SYNC_EVENT, receive);
+    const handleMessage = (data) => queue(data);
+    socket.on(protocol.SYNC_EVENT, handleMessage);
 
     // socket.io reconnects on its own, so a drop is not the end of a session.
     // What matters is that the phone missed everything sent while it was down,
@@ -227,57 +231,57 @@ const BaniController = ({ onScreenClose, className }) => {
     }
 
     return () => {
-      socket.off(protocol.SYNC_EVENT, receive);
+      socket.off(protocol.SYNC_EVENT, handleMessage);
       unwatch();
     };
   }, [isListeners, adminPin, code]);
   useEffect(() => {
-    const receive = (event, data) => {
-      setSocketData({
-        host: 'local-ipc',
-        type: data.type,
-        ...data,
-      });
-    };
-    ipcRenderer.on('bani-controller-data', receive);
+    const handleIpcMessage = (event, data) =>
+      queue({ host: protocol.LOCAL_HOST, type: data.type, ...data });
+    ipcRenderer.on('bani-controller-data', handleIpcMessage);
 
     return () => {
-      ipcRenderer.removeListener('bani-controller-data', receive);
+      ipcRenderer.removeListener('bani-controller-data', handleIpcMessage);
     };
   }, []);
 
   useEffect(() => {
-    handleSocketData({
-      socketData,
-      adminPin,
-      navigator: {
-        activeShabadId,
-        activeVerseId,
-        homeVerse,
-        ceremonyId,
-        sundarGutkaBaniId,
-        isSundarGutkaBani,
-        isCeremonyBani,
-        isMiscSlide,
-        miscSlideText,
-        isMiscSlideGurmukhi,
-        savedCrossPlatformId,
-      },
-      actions: {
-        setIsCeremonyBani,
-        setIsSundarGutkaBani,
-        setSundarGutkaBaniId,
-        setCeremonyId,
-        setIsMiscSlide,
-        setMiscSlideText,
-        setIsMiscSlideGurmukhi,
-        setSavedCrossPlatformId,
-      },
-      settings: { fontSizes, baniLength },
-      changeActiveShabad,
-      updatePane,
-    });
-  }, [socketData]);
+    if (!inbox.length) {
+      return;
+    }
+    inbox.forEach((message) =>
+      handleSocketData({
+        socketData: message,
+        adminPin,
+        navigator: {
+          activeShabadId,
+          activeVerseId,
+          ceremonyId,
+          sundarGutkaBaniId,
+          isSundarGutkaBani,
+          isCeremonyBani,
+          isMiscSlide,
+          miscSlideText,
+          isMiscSlideGurmukhi,
+          savedCrossPlatformId,
+        },
+        actions: {
+          setIsCeremonyBani,
+          setIsSundarGutkaBani,
+          setSundarGutkaBaniId,
+          setCeremonyId,
+          setIsMiscSlide,
+          setMiscSlideText,
+          setIsMiscSlideGurmukhi,
+          setSavedCrossPlatformId,
+        },
+        settings: { fontSizes, baniLength },
+        changeActiveShabad,
+        updatePane,
+      }),
+    );
+    setInbox([]);
+  }, [inbox]);
 
   const baniControllerItems = getBaniControllerItems({
     code,

@@ -128,9 +128,10 @@ const handleSocketData = ({
       }
 
       // A one-shot request, cleared once applied, so the phone can pick the
-      // same line again after the operator has moved away from it.
+      // same line again after the operator has moved away from it. It names its
+      // content, because every pane watches it and only one of them owns it.
       if (verseId) {
-        setSavedCrossPlatformId(verseId);
+        setSavedCrossPlatformId({ baniType: 'bani', shabadId: baniId, crossPlatformId: verseId });
       }
       updatePane(protocol.BANI, baniId);
       analytics.trackEvent({
@@ -159,7 +160,11 @@ const handleSocketData = ({
       }
 
       if (verseId) {
-        setSavedCrossPlatformId(verseId);
+        setSavedCrossPlatformId({
+          baniType: 'ceremony',
+          shabadId: nextCeremonyId,
+          crossPlatformId: verseId,
+        });
       }
       updatePane(protocol.CEREMONY, nextCeremonyId);
       analytics.trackEvent({

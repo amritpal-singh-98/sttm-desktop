@@ -77,7 +77,14 @@ export const ShabadText = ({
     setSavedCrossPlatformId,
   } = useStoreActions((actions) => actions.navigator);
 
-  const updateTraversedVerse = (newTraversedVerse, verseIndex, crossPlatformId = null) => {
+  // `filteredItems` is state, so it is still the previous content during the
+  // pass that loads new verses. Callers that already hold the new list pass it.
+  const updateTraversedVerse = (
+    newTraversedVerse,
+    verseIndex,
+    crossPlatformId = null,
+    verses = filteredItems,
+  ) => {
     if (isMiscSlide) {
       setIsMiscSlide(false);
     }
@@ -111,12 +118,8 @@ export const ShabadText = ({
       setPaneAttributes,
       paneAttributes,
     });
-    sendToBaniController(crossPlatformId, filteredItems, newTraversedVerse, baniLength, {
-      isSundarGutkaBani,
-      sundarGutkaBaniId,
-      isCeremonyBani,
-      ceremonyId,
-      activeShabadId,
+    sendToBaniController(crossPlatformId, verses, newTraversedVerse, baniLength, {
+      baniType,
       paneAttributes,
     });
   };
@@ -141,9 +144,9 @@ export const ShabadText = ({
       if (filtered.length > 0) {
         const resumeVerseIndex = filtered.findIndex((v) => v.verseId === resumeVerseId);
         if (resumeVerseIndex >= 0) {
-          updateTraversedVerse(resumeVerseId, resumeVerseIndex);
+          updateTraversedVerse(resumeVerseId, resumeVerseIndex, null, filtered);
         } else {
-          updateTraversedVerse(filtered[0].verseId, 0);
+          updateTraversedVerse(filtered[0].verseId, 0, null, filtered);
         }
       }
     }
@@ -184,7 +187,10 @@ export const ShabadText = ({
   useEffect(() => {
     // Watches the verses too, because a phone can pick a line before the Bani
     // has finished loading and there would be nothing to match it against.
-    const picked = findVerseByCrossPlatformId(filteredItems, savedCrossPlatformId);
+    const picked = findVerseByCrossPlatformId(filteredItems, savedCrossPlatformId, {
+      baniType,
+      shabadId,
+    });
     if (picked) {
       // Clearing it keeps this a one-shot request, so the phone can pick the
       // same line again after the operator has moved away from it.

@@ -91,50 +91,58 @@ export const changeVerse = (
   }
 };
 
+const MESSAGE_TYPE = {
+  bani: protocol.BANI,
+  ceremony: protocol.CEREMONY,
+  shabad: protocol.SHABAD,
+};
+
+/**
+ * Tell the phone which line this pane is showing.
+ *
+ * The type comes from the pane's own `baniType`, not from the navigator's mode
+ * flags. Those flags are set by an action queued moments earlier in the same
+ * pass, so on a switch between a Shabad, a Bani and a ceremony they still
+ * describe the old content while the pane already holds the new id. The two
+ * together name something that exists but is not what anyone is looking at.
+ */
 export const sendToBaniController = (
   crossPlatformId,
-  activeShabad,
+  verses,
   newTraversedVerse,
   baniLength,
-  {
-    isSundarGutkaBani,
-    sundarGutkaBaniId,
-    isCeremonyBani,
-    ceremonyId,
-    activeShabadId,
-    paneAttributes,
-  },
+  { baniType, paneAttributes },
 ) => {
-  const baniVerse = crossPlatformId
-    ? null
-    : (activeShabad || []).find((obj) => obj.verseId === newTraversedVerse);
-  const verseId = crossPlatformId || (baniVerse && baniVerse.crossPlatformId);
+  const type = MESSAGE_TYPE[baniType];
+  const id = paneAttributes.activeShabad;
+  if (!type || !id) {
+    return;
+  }
 
-  if (isSundarGutkaBani && sundarGutkaBaniId) {
+  if (type === protocol.SHABAD) {
+    // `homeVerse` is a position in the list and the phone matches home against
+    // verse ids, so send the verse. An unresolved one is left out, and the
+    // phone falls back to the highlighted line.
+    const homeVerse = (verses || [])[paneAttributes.homeVerse];
     broadcast.showVerse({
-      type: protocol.BANI,
-      id: paneAttributes.activeShabad,
-      verseId,
-      baniLength,
-    });
-  } else if (isCeremonyBani && ceremonyId) {
-    broadcast.showVerse({
-      type: protocol.CEREMONY,
-      id: paneAttributes.activeShabad,
-      verseId,
-    });
-  } else if (activeShabadId) {
-    // `homeVerse` is a position in the list, and the phone matches home against
-    // verse ids, so send the verse rather than the number. An unresolved one is
-    // left out and the phone falls back to the highlighted line.
-    const homeVerse = (activeShabad || [])[paneAttributes.homeVerse];
-    broadcast.showVerse({
-      type: protocol.SHABAD,
-      id: paneAttributes.activeShabad,
+      type,
+      id,
       verseId: newTraversedVerse,
       homeVerseId: homeVerse && homeVerse.verseId,
     });
+    return;
   }
+
+  // A Bani or ceremony line is named across platforms by its cross-platform id.
+  const verse = crossPlatformId
+    ? null
+    : (verses || []).find((item) => item.verseId === newTraversedVerse);
+  broadcast.showVerse({
+    type,
+    id,
+    verseId: crossPlatformId || (verse && verse.crossPlatformId),
+    baniLength,
+  });
 };
 
 const skipIkOnkar = (shabadVerses, index) => {

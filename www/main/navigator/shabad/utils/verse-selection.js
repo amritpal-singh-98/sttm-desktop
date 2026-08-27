@@ -23,12 +23,20 @@ export const followActiveVerse = (verses, activeVerse, activeVerseId) => {
  *
  * Returns `{ verseId, verseIndex }`. The verse and its position are different
  * fields on the same object, `verseId` and `ID`, and the pane matches on the id.
+ *
+ * The pick names the content it belongs to, because up to three panes watch the
+ * same one and each searches its own verses. Without that, a pick meant for one
+ * pane is consumed by whichever other pane happens to hold a matching id, and
+ * ceremony ids and Bani ids are drawn from ranges that overlap.
  */
-export const findVerseByCrossPlatformId = (verses, crossPlatformId) => {
-  if (!crossPlatformId) {
+export const findVerseByCrossPlatformId = (verses, pick, content) => {
+  if (!pick || !pick.crossPlatformId) {
     return null;
   }
-  const verseIndex = verses.findIndex((verse) => verse.crossPlatformId === crossPlatformId);
+  if (pick.baniType !== content.baniType || pick.shabadId !== content.shabadId) {
+    return null;
+  }
+  const verseIndex = verses.findIndex((verse) => verse.crossPlatformId === pick.crossPlatformId);
   if (verseIndex < 0) {
     return null;
   }
