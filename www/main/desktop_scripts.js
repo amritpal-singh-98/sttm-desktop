@@ -7,6 +7,7 @@ const path = require('path');
 const request = require('request');
 const remote = require('@electron/remote');
 const moment = require('moment');
+const Noty = require('noty');
 const tingle = require('../assets/js/vendor/tingle');
 
 const { isUnsupportedWindow } = remote.require('./app');
@@ -191,15 +192,19 @@ module.exports = {
         ipcRenderer.emit('database-progress', JSON.stringify({ percent }));
       }
     };
-    const failed = (err) => {
+    // Without a database the app is no use, so the search bar says why and it keeps
+    // trying. An update that was found but didn't download is mentioned once, and
+    // tried again at the next launch.
+    const failed = (err, updateFound = false) => {
       /* eslint-disable-next-line no-console */
       console.log(`Could not download database: ${err}`);
-      showProgress(0);
       win.setProgressBar(-1);
-      // Without a database the app is no use, so keep trying. An update can wait for
-      // the next launch.
       if (force) {
+        ipcRenderer.emit('database-progress', JSON.stringify({ percent: 0, failed: true }));
         setTimeout(() => module.exports.downloadLatestDB(true), DOWNLOAD_RETRY_DELAY);
+      } else if (updateFound) {
+        store.set('dbUpdateWaiting', true);
+        new Noty({ type: 'info', text: i18n.t('DATABASE.UPDATE_FAILED'), timeout: 10000 }).show();
       }
     };
 
@@ -215,7 +220,10 @@ module.exports = {
             failed(error || new Error(`md5 answered ${response.statusCode}`));
             return;
           }
-          if (!force && store.get('curDBHash') === newestDBHash) return;
+          if (!force && store.get('curDBHash') === newestDBHash) {
+            store.delete('dbUpdateWaiting');
+            return;
+          }
 
           const dbCompressed = path.resolve(userDataPath, database[dbPlatform].dbCompressedName);
           downloadFile(`${DB_URL}/${database[dbPlatform].dbCompressedName}`, dbCompressed, {
@@ -225,12 +233,13 @@ module.exports = {
             .then(() => extract(dbCompressed, { dir: newDBFolder }))
             .then(() => {
               fs.rmSync(dbCompressed, { force: true });
+              store.delete('dbUpdateWaiting');
               module.exports.installDownloadedDB(newestDBHash);
               showProgress(1);
             })
             .catch((err) => {
               fs.rm(dbCompressed, { force: true }, () => {});
-              failed(err);
+              failed(err, true);
             });
         },
       );
