@@ -55,6 +55,7 @@ const SearchContent = () => {
 
   // Local State
   const [databaseProgress, setDatabaseProgress] = useState(1);
+  const [databaseFailed, setDatabaseFailed] = useState(false);
   const [query, setQuery] = useState('');
   const [writerArray, setWriterArray] = useState([]);
   const [raagArray, setRaagArray] = useState([]);
@@ -151,7 +152,7 @@ const SearchContent = () => {
 
   const getPlaceholder = () => {
     if (databaseProgress < 1) {
-      return i18n.t('DATABASE.DOWNLOADING');
+      return i18n.t(databaseFailed ? 'DATABASE.DOWNLOAD_FAILED' : 'DATABASE.DOWNLOADING');
     }
     if (currentSearchType === 3) {
       return i18n.t('SEARCH.PLACEHOLDER_ENGLISH');
@@ -198,8 +199,9 @@ const SearchContent = () => {
 
   useEffect(() => {
     const onDatabaseProgress = (data) => {
-      const { percent } = JSON.parse(data);
+      const { percent, failed } = JSON.parse(data);
       setDatabaseProgress(percent);
+      setDatabaseFailed(!!failed);
     };
     ipcRenderer.on('database-progress', onDatabaseProgress);
     return () => ipcRenderer.removeListener('database-progress', onDatabaseProgress);

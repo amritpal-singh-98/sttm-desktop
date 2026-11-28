@@ -90,7 +90,9 @@
   },
   "DATABASE": {
     "COULDNT_DELETE": "Could not delete old database {{oldDB}}: {{err1}}",
-    "DOWNLOADING": "Downloading database..."
+    "DOWNLOADING": "Downloading database...",
+    "DOWNLOAD_FAILED": "Can't download the Gurbani database. Check the internet connection - trying again every 30 seconds.",
+    "UPDATE_FAILED": "A Gurbani database update couldn't download. Search still works on your current database. It will try again next time SikhiToTheMax starts on a working connection."
   },
   "INSERT": {
     "ADD_ANNOUNCEMENT": "Publish",
@@ -141,7 +143,8 @@
       "QUIT": "Quit {{appName}}",
       "SERVICES": "Services",
       "VERSION": "Version {{version}}",
-      "DB_VERSION": "Database Version: {{version}}"
+      "DB_VERSION": "Database Version: {{version}}",
+      "DB_VERSION_UPDATE_WAITING": "Database Version: {{version}} (update waiting)"
     },
     "CAST": {
       "SEARCH": "Search for Google Cast device",
