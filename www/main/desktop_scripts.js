@@ -5,13 +5,13 @@ const fs = require('fs');
 const isOnline = require('is-online');
 const path = require('path');
 const request = require('request');
-const progress = require('request-progress');
 const remote = require('@electron/remote');
 const moment = require('moment');
 const tingle = require('../assets/js/vendor/tingle');
 
 const { isUnsupportedWindow } = remote.require('./app');
 const { i18n } = require('./common/i18n');
+const { downloadFile } = require('./common/download-file');
 
 const ipc = electron.ipcRenderer;
 const userDataPath = remote.app.getPath('userData');
@@ -51,6 +51,12 @@ const getSchemaVersion = (schemaPath) => {
     return null;
   }
 };
+
+const DB_URL = 'https://banidb.blob.core.windows.net/database';
+// A download that receives nothing for this long is abandoned
+const DOWNLOAD_IDLE_TIMEOUT = 30 * 1000;
+// How long to wait before trying again when there is no database
+const DOWNLOAD_RETRY_DELAY = 30 * 1000;
 
 const POLLING_INTERVAL = 120 * 60000; // poll for new notifications every 2hrs.
 
@@ -173,100 +179,108 @@ module.exports = {
   },
 
   downloadLatestDB(force = false) {
-    if (force) {
-      localStorage.setItem('isDbDownloaded', false);
-    } else {
-      localStorage.setItem('isDbDownloaded', true);
-    }
-    isOnline().then((online) => {
-      if (online) {
-        request(
-          `https://banidb.blob.core.windows.net/database/${database[dbPlatform].md5}`,
-          (error, response, newestDBHash) => {
-            if (!error && response.statusCode === 200) {
-              const curDBHash = store.get('curDBHash');
-              if (force || curDBHash !== newestDBHash) {
-                const dbCompressed = path.resolve(
-                  userDataPath,
-                  database[dbPlatform].dbCompressedName,
-                );
-                progress(
-                  request(
-                    `https://banidb.blob.core.windows.net/database/${database[dbPlatform].dbCompressedName}`,
-                  ),
-                )
-                  .on('progress', (state) => {
-                    const win = remote.getCurrentWindow();
-                    win.setProgressBar(state.percent);
-                    ipcRenderer.emit('database-progress', JSON.stringify(state));
-                  })
-                  .pipe(fs.createWriteStream(dbCompressed))
-                  // Wait for the zip to be fully written before extracting it
-                  .on('finish', () => {
-                    ipcRenderer.emit('database-progress', JSON.stringify({ percent: 1 }));
-                    extract(dbCompressed, { dir: newDBFolder })
-                      .then(() => {
-                        fs.chmodSync(newDBPath, '755');
-                        // Delete compressed database
-                        fs.unlinkSync(dbCompressed);
-
-                        // The open database keeps using the schema it was opened with,
-                        // so a new schema version only works after a restart. Keep the
-                        // new files in new-db and put them in place on the next launch.
-                        const curSchemaVersion = getSchemaVersion(dbSchema);
-                        if (
-                          fs.existsSync(dbPath) &&
-                          curSchemaVersion !== null &&
-                          curSchemaVersion !== getSchemaVersion(newDBSchema)
-                        ) {
-                          store.set('pendingDBHash', newestDBHash);
-                          remote.getCurrentWindow().setProgressBar(-1);
-                          ipcRenderer.send('database-update-pending');
-                          return;
-                        }
-
-                        // Replace current DB file with new version
-                        fs.renameSync(newDBPath, dbPath);
-                        if (dbPlatform === 'realm') {
-                          fs.renameSync(newDBSchema, dbSchema);
-                        }
-                        // Save the hash for comparison next time
-                        store.set('curDBHash', newestDBHash);
-                        store.delete('pendingDBHash');
-                        localStorage.setItem('isDbDownloaded', true);
-                        module.exports.initDB();
-                        // Delete old DBs
-                        // TODO: Update to check if directory and use fs.rmdir
-                        // TODO: Add sttmdesktop.realm.management
-                        const oldDBs = ['data.db', 'sttmdesktop.realm', 'sttmdesktop.realm.lock'];
-                        oldDBs.forEach((oldDB) => {
-                          const oldDBPath = path.resolve(userDataPath, oldDB);
-                          fs.access(oldDBPath, (err) => {
-                            if (!err) {
-                              fs.unlink(oldDBPath, (err1) => {
-                                if (err1) {
-                                  // eslint-disable-next-line no-console
-                                  console.log(`Could not delete old database ${oldDB}: ${err1}`);
-                                }
-                              });
-                            }
-                          });
-                        });
-                        const win = remote.getCurrentWindow();
-                        win.setProgressBar(-1);
-                      })
-                      .catch((err) => {
-                        /* eslint-disable-next-line no-console */
-                        console.log(`Could not install database: ${err}`);
-                      });
-                  });
-              }
-            }
-          },
-        );
-      } else if (force) {
-        global.core.search.offline(10);
+    // Without a usable database (force) the search can't work, so the search bar shows
+    // the download and waits for it. An update downloads in the background and leaves
+    // the search working on the database it has.
+    localStorage.setItem('isDbDownloaded', !force);
+    const win = remote.getCurrentWindow();
+    const showProgress = (percent) => {
+      if (typeof percent !== 'number') return;
+      win.setProgressBar(percent >= 1 ? -1 : percent);
+      if (force) {
+        ipcRenderer.emit('database-progress', JSON.stringify({ percent }));
       }
+    };
+    const failed = (err) => {
+      /* eslint-disable-next-line no-console */
+      console.log(`Could not download database: ${err}`);
+      showProgress(0);
+      win.setProgressBar(-1);
+      // Without a database the app is no use, so keep trying. An update can wait for
+      // the next launch.
+      if (force) {
+        setTimeout(() => module.exports.downloadLatestDB(true), DOWNLOAD_RETRY_DELAY);
+      }
+    };
+
+    isOnline().then((online) => {
+      if (!online) {
+        failed(new Error('offline'));
+        return;
+      }
+      request(
+        { url: `${DB_URL}/${database[dbPlatform].md5}`, timeout: DOWNLOAD_IDLE_TIMEOUT },
+        (error, response, newestDBHash) => {
+          if (error || response.statusCode !== 200) {
+            failed(error || new Error(`md5 answered ${response.statusCode}`));
+            return;
+          }
+          if (!force && store.get('curDBHash') === newestDBHash) return;
+
+          const dbCompressed = path.resolve(userDataPath, database[dbPlatform].dbCompressedName);
+          downloadFile(`${DB_URL}/${database[dbPlatform].dbCompressedName}`, dbCompressed, {
+            idleTimeout: DOWNLOAD_IDLE_TIMEOUT,
+            onProgress: (state) => showProgress(state.percent),
+          })
+            .then(() => extract(dbCompressed, { dir: newDBFolder }))
+            .then(() => {
+              fs.rmSync(dbCompressed, { force: true });
+              module.exports.installDownloadedDB(newestDBHash);
+              showProgress(1);
+            })
+            .catch((err) => {
+              fs.rm(dbCompressed, { force: true }, () => {});
+              failed(err);
+            });
+        },
+      );
+    });
+  },
+
+  // Puts the database that downloadLatestDB extracted into new-db in place
+  installDownloadedDB(newestDBHash) {
+    fs.chmodSync(newDBPath, '755');
+
+    // The open database keeps using the schema it was opened with, so a new schema
+    // version only works after a restart. Keep the new files in new-db and put them
+    // in place on the next launch.
+    const curSchemaVersion = getSchemaVersion(dbSchema);
+    if (
+      fs.existsSync(dbPath) &&
+      curSchemaVersion !== null &&
+      curSchemaVersion !== getSchemaVersion(newDBSchema)
+    ) {
+      store.set('pendingDBHash', newestDBHash);
+      ipcRenderer.send('database-update-pending');
+      return;
+    }
+
+    // Replace current DB file with new version
+    fs.renameSync(newDBPath, dbPath);
+    if (dbPlatform === 'realm') {
+      fs.renameSync(newDBSchema, dbSchema);
+    }
+    // Save the hash for comparison next time
+    store.set('curDBHash', newestDBHash);
+    store.delete('pendingDBHash');
+    localStorage.setItem('isDbDownloaded', true);
+    module.exports.initDB();
+    // Delete old DBs
+    // TODO: Update to check if directory and use fs.rmdir
+    // TODO: Add sttmdesktop.realm.management
+    const oldDBs = ['data.db', 'sttmdesktop.realm', 'sttmdesktop.realm.lock'];
+    oldDBs.forEach((oldDB) => {
+      const oldDBPath = path.resolve(userDataPath, oldDB);
+      fs.access(oldDBPath, (err) => {
+        if (!err) {
+          fs.unlink(oldDBPath, (err1) => {
+            if (err1) {
+              // eslint-disable-next-line no-console
+              console.log(`Could not delete old database ${oldDB}: ${err1}`);
+            }
+          });
+        }
+      });
     });
   },
 
