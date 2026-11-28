@@ -49,6 +49,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $version = '${{ github.ref_name }}'.TrimStart('v')
+          # electron-builder's own debug log, not something to publish
+          Remove-Item builds/builder-debug.yml -ErrorAction SilentlyContinue
           gh release create '${{ github.ref_name }}' --draft --prerelease --verify-tag `
             --title "SikhiToTheMax Beta $version" --notes 'Release notes to follow.' `
             "builds/SikhiToTheMaxSetup-$version.exe" "builds/SikhiToTheMaxSetup-$version.exe.blockmap" `
