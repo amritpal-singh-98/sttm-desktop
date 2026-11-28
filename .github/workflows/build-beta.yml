@@ -15,6 +15,8 @@ jobs:
   build:
     # node-gyp 9 can't use the Visual Studio on newer images to compile mdns
     runs-on: windows-2022
+    # A stalled download otherwise holds the runner for six hours
+    timeout-minutes: 30
     env:
       BONJOUR_SDK_HOME: 'C:\Program Files\Bonjour SDK'
     steps:
@@ -36,9 +38,11 @@ jobs:
           Start-Process msiexec.exe -ArgumentList '/i assets\Bonjour64.msi /qn' -Wait
           Start-Process assets\bonjoursdksetup.exe -ArgumentList '/quiet' -Wait
 
+      # npm ci's postinstall already rebuilds the native modules for Electron, so the
+      # packaging step doesn't do it again
       - run: npm ci
       - run: npm run build:local
-      - run: npx electron-builder --win --x64 --publish never
+      - run: npx electron-builder --win --x64 --publish never --config.npmRebuild=false
 
       - name: Attach the installer to a draft pre-release
         env:
