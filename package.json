@@ -1,7 +1,7 @@
 {
   "productName": "SikhiToTheMax Beta",
   "name": "sttm-desktop",
-  "version": "9.3.2-beta.7",
+  "version": "9.3.2-beta.8",
   "description": "The SikhiToTheMax desktop app",
   "main": "app.js",
   "scripts": {
