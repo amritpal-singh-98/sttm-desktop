@@ -1,8 +1,8 @@
 name: Build beta installer
 
 # Pushing a tag such as v9.3.2-beta.8 builds the Windows installer and attaches it, with
-# the update manifest beta.yml, to a draft pre-release of that tag. Publishing the draft
-# is left to a person.
+# its update manifest, to a draft pre-release of that tag. Publishing the draft is left
+# to a person.
 on:
   push:
     tags:
@@ -51,4 +51,5 @@ jobs:
           $version = '${{ github.ref_name }}'.TrimStart('v')
           gh release create '${{ github.ref_name }}' --draft --prerelease --verify-tag `
             --title "SikhiToTheMax Beta $version" --notes 'Release notes to follow.' `
-            "builds/SikhiToTheMaxSetup-$version.exe" builds/beta.yml
+            "builds/SikhiToTheMaxSetup-$version.exe" "builds/SikhiToTheMaxSetup-$version.exe.blockmap" `
+            'builds/*.yml'
